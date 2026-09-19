@@ -288,6 +288,7 @@ fn build_request_from_rule(
         // verified code; a full object id cannot drift. The branch above is
         // kept for rule matching and image tags, never for the checkout.
         commit_sha: Some(sha.to_string()),
+        github_installation_id: None,
         image: rule
             .image
             .as_deref()
@@ -445,7 +446,14 @@ pub async fn github_webhook(
             .into_response();
     };
 
-    let request = build_request_from_rule(rule, &repo, &git_ref, &sha);
+    let mut request = build_request_from_rule(rule, &repo, &git_ref, &sha);
+    // Taken from the body whose signature was just verified, so the result is
+    // reported through the installation that actually covers this repository.
+    // One App installed on several orgs has a different id for each, and a
+    // single configured id would be wrong for all but one of them.
+    request.github_installation_id = payload
+        .pointer("/installation/id")
+        .and_then(serde_json::Value::as_u64);
     let outcome = crate::enqueue_build(&state, request, "webhook").await;
     fiducia::idempotency_finish(
         &state.http,
