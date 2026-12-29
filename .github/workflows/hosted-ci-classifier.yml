@@ -5,28 +5,9 @@ name: hosted CI classifier
 # job fails closed on changes it cannot substantively test.
 on:
   pull_request:
-    paths:
-      - src/hosted_ci.rs
-      - src/main.rs
-      - .github/workflows/hosted-ci-classifier.yml
-      - 'imports/k8s-cluster/gha-capacity-broker-rs/**'
-      - K8S_EXTRACTION_20260927.md
-      - .github/workflows/capacity-import-proof.yml
-      - .gitleaksignore
-  push:
-    branches: [main]
-    paths:
-      - src/hosted_ci.rs
-      - src/main.rs
-      - .github/workflows/hosted-ci-classifier.yml
-      - 'imports/k8s-cluster/gha-capacity-broker-rs/**'
-      - K8S_EXTRACTION_20260927.md
-      - .github/workflows/capacity-import-proof.yml
-      - .gitleaksignore
   push:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
 
