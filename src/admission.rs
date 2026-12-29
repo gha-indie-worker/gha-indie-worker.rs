@@ -13,6 +13,26 @@
 #[path = "admission/github_api.rs"]
 pub(crate) mod github_api;
 
+#[allow(dead_code)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct RunIdentity {
+    pub(crate) repo: String,
+    pub(crate) run_id: u64,
+    pub(crate) attempt: u64,
+    pub(crate) head_sha: String,
+}
+
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ObserveError {
+    InvalidIdentity,
+    Transport,
+    MalformedResponse,
+    MismatchedIdentity,
+    IncompletePagination,
+    ChangedDuringObservation,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AdmissionFailureKind {
     BillingOrSpending,
@@ -49,12 +69,16 @@ pub(crate) enum AdmissionEvidenceConfidence {
 /// Only these provider-owned sources may emit an admission diagnostic.
 /// Repository logs, workflow titles, and user-authored annotations are not
 /// represented, so they cannot authorize fallback through this API.
+// Retained as a non-authorizing witness kind for the future platform verifier.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PlatformDiagnosticSource {
     CheckRunAnnotation,
     AuthorizedActionsApi,
 }
 
+// Explicit diagnostic variants are intentionally sealed until provider verification exists.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PlatformDiagnosticKind {
     BillingOrSpending,
@@ -109,7 +133,7 @@ impl<'a> PlatformDiagnostic<'a> {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct WorkflowAdmissionEvidence<'a> {
     pub(crate) conclusion: Option<&'a str>,
     pub(crate) status: Option<&'a str>,
@@ -118,20 +142,6 @@ pub(crate) struct WorkflowAdmissionEvidence<'a> {
     pub(crate) runner_name: Option<&'a str>,
     pub(crate) runner_labels: &'a [&'a str],
     pub(crate) platform_diagnostics: &'a [PlatformDiagnostic<'a>],
-}
-
-impl Default for WorkflowAdmissionEvidence<'_> {
-    fn default() -> Self {
-        Self {
-            conclusion: None,
-            status: None,
-            jobs_observed: None,
-            steps_observed: None,
-            runner_name: None,
-            runner_labels: &[],
-            platform_diagnostics: &[],
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -164,6 +174,37 @@ impl AdmissionClassification {
             reason,
         }
     }
+}
+
+#[allow(dead_code)]
+#[derive(Debug)]
+pub(crate) struct RunReceipt {
+    pub(crate) identity: RunIdentity,
+    pub(crate) jobs_observed: u32,
+    pub(crate) steps_observed: u32,
+    pub(crate) runner_assigned: bool,
+    pub(crate) classification: AdmissionClassification,
+}
+
+/// Production entry point for the authenticated, read-only GitHub observer.
+/// This does not create trusted platform diagnostics and cannot dispatch work.
+#[cfg(any(not(test), feature = "admission-api-harness"))]
+pub(crate) async fn inspect_authenticated(
+    token: &str,
+    id: &RunIdentity,
+) -> Result<RunReceipt, ObserveError> {
+    github_api::inspect_authenticated(token, id).await
+}
+
+/// Normal unit tests deliberately avoid network access. The API adapter has a
+/// separate hermetic harness under the admission-api-harness feature.
+#[cfg(all(test, not(feature = "admission-api-harness")))]
+#[allow(dead_code)]
+pub(crate) async fn inspect_authenticated(
+    _token: &str,
+    _id: &RunIdentity,
+) -> Result<RunReceipt, ObserveError> {
+    Err(ObserveError::Transport)
 }
 
 fn valid_evidence_ref(reference: &str) -> bool {
