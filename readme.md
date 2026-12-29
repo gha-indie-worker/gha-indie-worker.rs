@@ -216,3 +216,5 @@ Current hardening:
   and public git/ECR endpoints
 
 > **ORM policy:** prefer **SeaORM** over sqlx for new database code (MASH stack: maud, axum, SeaORM, supabase, htmx).
+
+<!-- org sweep last-pusher reset PR #87 -->
