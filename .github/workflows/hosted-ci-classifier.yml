@@ -46,7 +46,6 @@ jobs:
           persist-credentials: false
           show-progress: false
           submodules: false
-          fetch-depth: 0
       - name: Assert exact head
         shell: bash
         run: |
@@ -165,7 +164,6 @@ jobs:
           persist-credentials: false
           show-progress: false
           submodules: false
-          fetch-depth: 0
       - name: Verify exact candidate and pure-classifier boundary
         shell: bash
         env:
@@ -323,7 +321,6 @@ jobs:
           test "$count" -ge 1 && test "$count" -le 10000
           "$RUNNER_TEMP/gitleaks" dir --redact --no-banner "$scan_dir"
           echo "Secret scan complete: exact head, $count changed files, complete PR commit range."
-          fetch-depth: 0
       - name: Install pinned Go toolchain
         uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
         with:
