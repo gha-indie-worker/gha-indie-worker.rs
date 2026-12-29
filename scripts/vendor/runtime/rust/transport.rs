@@ -46,7 +46,10 @@ pub trait FramedConnection {
 /// The seam a streaming client will use once the emitters produce one.
 pub trait FramedStream {
     type Error;
-    fn open(&self, call: Frame) -> Result<Box<dyn Iterator<Item = Result<Frame, Self::Error>>>, Self::Error>;
+    fn open(
+        &self,
+        call: Frame,
+    ) -> Result<Box<dyn Iterator<Item = Result<Frame, Self::Error>>>, Self::Error>;
 }
 
 #[derive(Debug)]
@@ -54,7 +57,10 @@ pub enum TransportError<E> {
     /// The call never reached a peer.
     Carrier(E),
     /// The peer answered, and the answer was a failure.
-    Remote { code: String, message: Option<String> },
+    Remote {
+        code: String,
+        message: Option<String>,
+    },
     /// The peer answered in a shape the contract does not allow.
     Protocol(String),
 }
@@ -115,7 +121,11 @@ pub struct HttpTransport<C> {
 
 impl<C> HttpTransport<C> {
     pub fn new(http: C, service: &'static str) -> Self {
-        Self { http, service, telemetry: None }
+        Self {
+            http,
+            service,
+            telemetry: None,
+        }
     }
 
     /// Attach an application-owned sink. Without one, nothing is emitted and
@@ -183,13 +193,13 @@ impl<C: FramedConnection> RpcTransport for FramedTransport<C> {
     fn call(&self, request: RpcRequest) -> Result<String, Self::Error> {
         let started = Instant::now();
         let id = self.next_id();
-        let body = match request.body.as_deref() {
-            Some(raw) => Some(
-                serde_json::from_str(raw)
-                    .map_err(|e| TransportError::Protocol(format!("request body is not JSON: {e}")))?,
-            ),
-            None => None,
-        };
+        let body =
+            match request.body.as_deref() {
+                Some(raw) => Some(serde_json::from_str(raw).map_err(|e| {
+                    TransportError::Protocol(format!("request body is not JSON: {e}"))
+                })?),
+                None => None,
+            };
         let call = Frame::call(
             id.clone(),
             request.key,
@@ -255,7 +265,9 @@ fn unary_answer<E>(id: &str, frames: Vec<Frame>) -> Result<String, TransportErro
                 });
             }
             FrameKind::Cancel => {
-                return Err(TransportError::Protocol("the peer cancelled the exchange".into()));
+                return Err(TransportError::Protocol(
+                    "the peer cancelled the exchange".into(),
+                ));
             }
             FrameKind::Call => {
                 return Err(TransportError::Protocol(
@@ -310,7 +322,10 @@ mod tests {
 
     #[test]
     fn a_unary_answer_is_one_data_frame_then_end() {
-        let t = transport(vec![Frame::data("t-1", json!({"ok": true})), Frame::end("t-1")]);
+        let t = transport(vec![
+            Frame::data("t-1", json!({"ok": true})),
+            Frame::end("t-1"),
+        ]);
         assert_eq!(t.call(request()).unwrap(), r#"{"ok":true}"#);
     }
 
@@ -333,18 +348,30 @@ mod tests {
             Frame::data("t-1", json!(2)),
             Frame::end("t-1"),
         ]);
-        assert!(matches!(t.call(request()), Err(TransportError::Protocol(_))));
+        assert!(matches!(
+            t.call(request()),
+            Err(TransportError::Protocol(_))
+        ));
     }
 
     #[test]
     fn a_body_without_an_end_frame_is_refused() {
         let t = transport(vec![Frame::data("t-1", json!({"ok": true}))]);
-        assert!(matches!(t.call(request()), Err(TransportError::Protocol(_))));
+        assert!(matches!(
+            t.call(request()),
+            Err(TransportError::Protocol(_))
+        ));
     }
 
     #[test]
     fn a_frame_for_another_exchange_is_refused() {
-        let t = transport(vec![Frame::data("t-99", json!({"ok": true})), Frame::end("t-99")]);
-        assert!(matches!(t.call(request()), Err(TransportError::Protocol(_))));
+        let t = transport(vec![
+            Frame::data("t-99", json!({"ok": true})),
+            Frame::end("t-99"),
+        ]);
+        assert!(matches!(
+            t.call(request()),
+            Err(TransportError::Protocol(_))
+        ));
     }
 }
