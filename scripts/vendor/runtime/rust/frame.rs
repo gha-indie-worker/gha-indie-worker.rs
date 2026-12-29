@@ -149,7 +149,10 @@ impl Frame {
     }
 
     pub fn meta_get(&self, name: &str) -> Option<&str> {
-        self.meta.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
+        self.meta
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.as_str())
     }
 
     // -- validation ------------------------------------------------------
@@ -175,7 +178,9 @@ impl Frame {
                 }
             }
             _ => {
-                if self.key.is_some() || self.method.is_some() || self.path.is_some()
+                if self.key.is_some()
+                    || self.method.is_some()
+                    || self.path.is_some()
                     || !self.query.is_empty()
                 {
                     return err(format!(
@@ -216,12 +221,14 @@ impl Frame {
         fn push_str_value(out: &mut String, value: &str) -> Result<(), FrameError> {
             // serde_json escapes exactly as the canonical form requires and
             // leaves non-ASCII literal.
-            let encoded = serde_json::to_string(value).map_err(|e| FrameError(format!("encode: {e}")))?;
+            let encoded =
+                serde_json::to_string(value).map_err(|e| FrameError(format!("encode: {e}")))?;
             out.push_str(&encoded);
             Ok(())
         }
         fn push_value(out: &mut String, value: &Value) -> Result<(), FrameError> {
-            let encoded = serde_json::to_string(value).map_err(|e| FrameError(format!("encode: {e}")))?;
+            let encoded =
+                serde_json::to_string(value).map_err(|e| FrameError(format!("encode: {e}")))?;
             out.push_str(&encoded);
             Ok(())
         }
@@ -326,8 +333,8 @@ impl Frame {
                 payload.len()
             ));
         }
-        let value: Value =
-            serde_json::from_slice(payload).map_err(|e| FrameError(format!("frame is not JSON: {e}")))?;
+        let value: Value = serde_json::from_slice(payload)
+            .map_err(|e| FrameError(format!("frame is not JSON: {e}")))?;
         let Value::Object(obj) = value else {
             return err("a frame must be a JSON object");
         };
@@ -381,15 +388,25 @@ impl Frame {
 
         let frame = Frame {
             v: obj.get("v").and_then(Value::as_u64).unwrap_or(0) as u8,
-            id: obj.get("id").and_then(Value::as_str).unwrap_or_default().to_string(),
+            id: obj
+                .get("id")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
             kind,
             key: obj.get("key").and_then(Value::as_str).map(str::to_string),
-            method: obj.get("method").and_then(Value::as_str).map(str::to_string),
+            method: obj
+                .get("method")
+                .and_then(Value::as_str)
+                .map(str::to_string),
             path: obj.get("path").and_then(Value::as_str).map(str::to_string),
             query,
             body: obj.get("body").cloned(),
             code: obj.get("code").and_then(Value::as_str).map(str::to_string),
-            message: obj.get("message").and_then(Value::as_str).map(str::to_string),
+            message: obj
+                .get("message")
+                .and_then(Value::as_str)
+                .map(str::to_string),
             meta,
         };
         frame.validate()?;
@@ -435,7 +452,10 @@ pub struct Correlator {
 
 impl Correlator {
     pub fn new(prefix: impl Into<String>) -> Self {
-        Self { prefix: prefix.into(), next: 0 }
+        Self {
+            prefix: prefix.into(),
+            next: 0,
+        }
     }
 
     pub fn take(&mut self) -> String {
@@ -473,11 +493,22 @@ mod tests {
     fn absent_body_and_null_body_stay_distinguishable() {
         let absent = Frame::end("1");
         let null = Frame::data("1", Value::Null);
-        assert_eq!(String::from_utf8(absent.encode().unwrap()).unwrap(), r#"{"v":1,"id":"1","t":"end"}"#);
-        assert_eq!(String::from_utf8(null.encode().unwrap()).unwrap(), r#"{"v":1,"id":"1","t":"data","body":null}"#);
-        assert!(Frame::decode(br#"{"v":1,"id":"1","t":"end"}"#).unwrap().body.is_none());
         assert_eq!(
-            Frame::decode(br#"{"v":1,"id":"1","t":"data","body":null}"#).unwrap().body,
+            String::from_utf8(absent.encode().unwrap()).unwrap(),
+            r#"{"v":1,"id":"1","t":"end"}"#
+        );
+        assert_eq!(
+            String::from_utf8(null.encode().unwrap()).unwrap(),
+            r#"{"v":1,"id":"1","t":"data","body":null}"#
+        );
+        assert!(Frame::decode(br#"{"v":1,"id":"1","t":"end"}"#)
+            .unwrap()
+            .body
+            .is_none());
+        assert_eq!(
+            Frame::decode(br#"{"v":1,"id":"1","t":"data","body":null}"#)
+                .unwrap()
+                .body,
             Some(Value::Null)
         );
     }
@@ -497,7 +528,9 @@ mod tests {
 
     #[test]
     fn a_partial_tail_is_left_for_the_next_read() {
-        let a = Frame::call("1", "healthz", "GET", "/healthz", vec![], None).encode_tcp().unwrap();
+        let a = Frame::call("1", "healthz", "GET", "/healthz", vec![], None)
+            .encode_tcp()
+            .unwrap();
         let b = Frame::end("1").encode_tcp().unwrap();
         let mut buf = a.clone();
         buf.extend_from_slice(&b[..3]);

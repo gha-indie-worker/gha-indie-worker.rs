@@ -157,7 +157,10 @@ mod tests {
 
     #[test]
     fn a_failing_sink_is_swallowed() {
-        emit(Some(&(|_: &RpcEvent<'_>| Err("queue full".to_string()))), event("healthz"));
+        emit(
+            Some(&(|_: &RpcEvent<'_>| Err("queue full".to_string()))),
+            event("healthz"),
+        );
     }
 
     #[test]

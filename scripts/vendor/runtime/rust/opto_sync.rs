@@ -96,7 +96,10 @@ pub enum OptoTransportError<D, Q, R> {
     NotQueueable(&'static str),
     /// A queued mutation was accepted but no local projection came back, so
     /// there is nothing truthful to return to the caller.
-    NoLocalProjection { table: String, record_id: String },
+    NoLocalProjection {
+        table: String,
+        record_id: String,
+    },
 }
 
 impl<D: fmt::Debug, Q: fmt::Debug, R: fmt::Debug> fmt::Display for OptoTransportError<D, Q, R> {
@@ -159,9 +162,12 @@ where
                     ))
             }
             RecordIdSource::RequestField(field) => {
-                let body = request.body.as_deref().ok_or(OptoTransportError::NotQueueable(
-                    "record_id_from names a request field but there is no body",
-                ))?;
+                let body = request
+                    .body
+                    .as_deref()
+                    .ok_or(OptoTransportError::NotQueueable(
+                        "record_id_from names a request field but there is no body",
+                    ))?;
                 extract_string_field(body, field).ok_or(OptoTransportError::NotQueueable(
                     "record_id_from names a request field that is absent or not a string",
                 ))
@@ -182,7 +188,10 @@ where
     fn call(&self, request: RpcRequest) -> Result<String, Self::Error> {
         let binding = match (request.delivery, request.opto_sync) {
             (Delivery::Direct, _) | (_, None) => {
-                return self.direct.call(&request).map_err(OptoTransportError::Direct);
+                return self
+                    .direct
+                    .call(&request)
+                    .map_err(OptoTransportError::Direct);
             }
             (Delivery::OptoSyncQueued, Some(binding)) => binding,
         };
@@ -401,17 +410,29 @@ mod tests {
             Some("{\"choice_id\":\"c\",\"matter_id\":\"m-7\"}"),
             RecordIdSource::RequestField("matter_id"),
         );
-        assert_eq!(
-            transport.call(request).expect("queued"),
-            "{\"id\":\"m-7\"}"
-        );
+        assert_eq!(transport.call(request).expect("queued"), "{\"id\":\"m-7\"}");
     }
 
     #[test]
     fn a_minted_id_is_stable_across_identical_retries() {
-        let a = mint_id(&queued_with("/v1/x", "/v1/x", Some("{\"a\":1}"), RecordIdSource::Minted));
-        let b = mint_id(&queued_with("/v1/x", "/v1/x", Some("{\"a\":1}"), RecordIdSource::Minted));
-        let c = mint_id(&queued_with("/v1/x", "/v1/x", Some("{\"a\":2}"), RecordIdSource::Minted));
+        let a = mint_id(&queued_with(
+            "/v1/x",
+            "/v1/x",
+            Some("{\"a\":1}"),
+            RecordIdSource::Minted,
+        ));
+        let b = mint_id(&queued_with(
+            "/v1/x",
+            "/v1/x",
+            Some("{\"a\":1}"),
+            RecordIdSource::Minted,
+        ));
+        let c = mint_id(&queued_with(
+            "/v1/x",
+            "/v1/x",
+            Some("{\"a\":2}"),
+            RecordIdSource::Minted,
+        ));
         assert_eq!(a, b, "a retry of the same call must reuse its record id");
         assert_ne!(a, c, "a different payload is a different record");
     }
@@ -419,7 +440,12 @@ mod tests {
     #[test]
     fn a_queued_upsert_without_a_body_is_reported_not_silently_dropped() {
         let transport = OptoSyncTransport::new(NoDirect, Recorder::default(), Echo);
-        let request = queued_with("/v1/x/{id}", "/v1/x/1", None, RecordIdSource::PathParam("id"));
+        let request = queued_with(
+            "/v1/x/{id}",
+            "/v1/x/1",
+            None,
+            RecordIdSource::PathParam("id"),
+        );
         assert!(matches!(
             transport.call(request),
             Err(OptoTransportError::NotQueueable(_))

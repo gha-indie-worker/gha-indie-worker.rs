@@ -227,8 +227,8 @@ impl<W: Wire, T: TelemetrySink> RpcTransport for MultiTransport<W, T> {
     type Error = TransportError<W::Error>;
 
     fn call(&self, request: RpcRequest) -> Result<String, Self::Error> {
-        let op = Self::operation(request.key)
-            .ok_or(TransportError::UnknownOperation(request.key))?;
+        let op =
+            Self::operation(request.key).ok_or(TransportError::UnknownOperation(request.key))?;
         let declared = Self::declared(op);
 
         for kind in &self.preference {
@@ -393,8 +393,14 @@ mod tests {
         // `get_matter` declares http only; a websocket is present but must be
         // skipped rather than silently used.
         let transport = MultiTransport::new(vec![
-            Fake { kind: TransportKind::WebSocket, ready: true },
-            Fake { kind: TransportKind::Http, ready: true },
+            Fake {
+                kind: TransportKind::WebSocket,
+                ready: true,
+            },
+            Fake {
+                kind: TransportKind::Http,
+                ready: true,
+            },
         ]);
         assert_eq!(transport.call(request("get_matter")).unwrap(), "\"http\"");
     }
@@ -404,8 +410,14 @@ mod tests {
         let recorder = Recorder::default();
         let transport = MultiTransport::with_telemetry(
             vec![
-                Fake { kind: TransportKind::Tcp, ready: false },
-                Fake { kind: TransportKind::Http, ready: true },
+                Fake {
+                    kind: TransportKind::Tcp,
+                    ready: false,
+                },
+                Fake {
+                    kind: TransportKind::Http,
+                    ready: true,
+                },
             ],
             recorder,
         )
@@ -423,8 +435,14 @@ mod tests {
     #[test]
     fn preference_picks_among_transports_the_map_permits() {
         let transport = MultiTransport::new(vec![
-            Fake { kind: TransportKind::Http, ready: true },
-            Fake { kind: TransportKind::Tcp, ready: true },
+            Fake {
+                kind: TransportKind::Http,
+                ready: true,
+            },
+            Fake {
+                kind: TransportKind::Tcp,
+                ready: true,
+            },
         ])
         .prefer(&[TransportKind::Tcp]);
         assert_eq!(transport.call(request("healthz")).unwrap(), "\"tcp\"");
