@@ -64,7 +64,6 @@ jobs:
           persist-credentials: false
           show-progress: false
           submodules: false
-          fetch-depth: 0
       - name: Assert exact head
         shell: bash
         run: |
@@ -189,7 +188,6 @@ jobs:
           persist-credentials: false
           show-progress: false
           submodules: false
-          fetch-depth: 0
       - name: Verify exact candidate and pure-classifier boundary
         shell: bash
         env:
@@ -271,7 +269,6 @@ jobs:
           persist-credentials: false
           show-progress: false
           submodules: false
-          fetch-depth: 0
       - name: Reject credential-shaped material in classifier slice
         shell: bash
         run: |
