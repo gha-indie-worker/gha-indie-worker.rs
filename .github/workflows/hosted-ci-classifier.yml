@@ -62,6 +62,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          fetch-depth: 0
           show-progress: false
           submodules: false
       - name: Assert exact head
@@ -186,6 +187,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          fetch-depth: 0
           show-progress: false
           submodules: false
       - name: Verify exact candidate and pure-classifier boundary
@@ -267,6 +269,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          fetch-depth: 0
           show-progress: false
           submodules: false
       - name: Reject credential-shaped material in classifier slice
