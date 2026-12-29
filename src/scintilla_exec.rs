@@ -150,7 +150,13 @@ fn bounded_remote_detail(value: &serde_json::Value) -> String {
     let mut detail = raw
         .chars()
         .take(MAX_ERROR_DETAIL_CHARS)
-        .map(|character| if character.is_control() { ' ' } else { character })
+        .map(|character| {
+            if character.is_control() {
+                ' '
+            } else {
+                character
+            }
+        })
         .collect::<String>();
     if truncated {
         detail.push('…');
@@ -189,12 +195,10 @@ mod tests {
     #[test]
     fn validates_scintilla_api_origins() {
         assert!(validate_scintilla_api_url("http://127.0.0.1:8080").is_ok());
-        assert!(
-            validate_scintilla_api_url(
-                "http://scintilla-api-server.scintilla.svc.cluster.local:8080"
-            )
-            .is_ok()
-        );
+        assert!(validate_scintilla_api_url(
+            "http://scintilla-api-server.scintilla.svc.cluster.local:8080"
+        )
+        .is_ok());
         assert!(validate_scintilla_api_url("https://scintilla.example.com").is_ok());
         assert!(validate_scintilla_api_url("http://scintilla.example.com").is_err());
         assert!(validate_scintilla_api_url("https://user:pass@scintilla.example.com").is_err());
