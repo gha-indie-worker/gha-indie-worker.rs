@@ -1,0 +1,8 @@
+/private/var/folders/py/p02bb3nd7n7_n9bplqrp27vh0000gp/T/opencode/orgs-work/gha-indie-worker/gha-indie-worker.rs/target/debug/build/icu_normalizer/396a0d175c234d60/out/icu_normalizer-396a0d175c234d60.d: /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/icu_normalizer-2.2.0/src/lib.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/icu_normalizer-2.2.0/src/properties.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/icu_normalizer-2.2.0/src/provider.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/icu_normalizer-2.2.0/src/uts46.rs
+
+/private/var/folders/py/p02bb3nd7n7_n9bplqrp27vh0000gp/T/opencode/orgs-work/gha-indie-worker/gha-indie-worker.rs/target/debug/build/icu_normalizer/396a0d175c234d60/out/libicu_normalizer-396a0d175c234d60.rmeta: /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/icu_normalizer-2.2.0/src/lib.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/icu_normalizer-2.2.0/src/properties.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/icu_normalizer-2.2.0/src/provider.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/icu_normalizer-2.2.0/src/uts46.rs
+
+/Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/icu_normalizer-2.2.0/src/lib.rs:
+/Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/icu_normalizer-2.2.0/src/properties.rs:
+/Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/icu_normalizer-2.2.0/src/provider.rs:
+/Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/icu_normalizer-2.2.0/src/uts46.rs:

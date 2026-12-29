@@ -9,6 +9,8 @@ on:
       - "src/main.rs"
       - "tests/database_capability_wiring.rs"
       - "tests/db_pool_integration/**"
+      - "src/main.rs"
+      - "tests/database_capability_wiring.rs"
       - ".github/workflows/database-capability-policy.yml"
   push:
     branches: [main]
@@ -19,6 +21,8 @@ on:
       - "src/main.rs"
       - "tests/database_capability_wiring.rs"
       - "tests/db_pool_integration/**"
+      - "src/main.rs"
+      - "tests/database_capability_wiring.rs"
       - ".github/workflows/database-capability-policy.yml"
   workflow_dispatch:
 
@@ -48,6 +52,7 @@ jobs:
           components: rustfmt
       - name: Rustfmt production policy and wiring tests
         run: rustfmt --edition 2021 --check src/db_capabilities.rs src/db_pool.rs tests/database_capability_wiring.rs tests/db_pool_integration/src/lib.rs
+        run: rustfmt --edition 2021 --check src/db_capabilities.rs tests/database_capability_wiring.rs
       - name: Execute production capability policy unit tests
         shell: bash
         run: |
@@ -132,3 +137,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = '${{ github.event.pull_request.head.sha || github.sha }}'
           git diff --exit-code -- src/db_pool.rs src/db_capabilities.rs src/db.rs src/main.rs
+              src/db.rs|src/db_capabilities.rs|src/main.rs|tests/database_capability_wiring.rs|.github/workflows/database-capability-policy.yml) ;;
+              *) echo "::error::Uncovered change: $path"; exit 1 ;;
+            esac
+          done

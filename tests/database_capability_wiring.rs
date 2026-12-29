@@ -12,6 +12,7 @@ fn pool_authority_gate_precedes_url_parsing_and_network_io() {
     // Compile the exact pool module in a standalone SeaORM/Postgres crate.
     // This source-order assertion additionally guards against early network IO.
     let db = read("src/db_pool.rs");
+    let db = read("src/db.rs");
     let guard = db
         .find("if !profile.permits_write_pool()")
         .expect("write authority guard");
@@ -40,6 +41,7 @@ fn server_requires_explicit_profile_for_configured_database() {
         .expect("profile lookup");
     let parse = main
         .find("DatabaseCapabilityProfile::parse(&profile_name)")
+        .find("DatabaseCapabilityProfile::require_writer(&profile_name)")
         .expect("profile parse");
     let connect = main
         .find("db::connect(url, profile)")
@@ -47,6 +49,21 @@ fn server_requires_explicit_profile_for_configured_database() {
     assert!(configured < env && env < parse && parse < connect);
     assert!(main.contains("BUILD_SERVER_DATABASE_PROFILE is missing"));
     assert!(main.contains("BUILD_SERVER_DATABASE_PROFILE does not permit"));
+}
+
+#[test]
+fn runtime_checks_writer_authority_before_opening_pool() {
+    let main = read("src/main.rs");
+    let check = main
+        .find("DatabaseCapabilityProfile::require_writer(&profile_name)")
+        .expect("runtime checks write authority");
+    let connect = main
+        .find("db::connect(url, profile)")
+        .expect("runtime connection");
+    assert!(check < connect, "profile gate precedes connection");
+    assert!(main.contains("DatabaseProfileError::Unknown"));
+    assert!(main.contains("DatabaseProfileError::ReadOnlyOrMigrator"));
+    assert!(!main.contains("DatabaseCapabilityProfile::parse(&profile_name)"));
 }
 
 #[test]
@@ -59,6 +76,7 @@ fn connection_failure_does_not_log_password_or_run_migrations() {
     let pool = read("src/db_pool.rs");
     assert!(!db.contains("Database::migrate"));
     assert!(!pool.contains("Database::migrate"));
+    assert!(!db.contains("Database::migrate"));
 }
 
 // Compile the production capability implementation as a sibling module, as

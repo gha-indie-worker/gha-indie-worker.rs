@@ -13,9 +13,10 @@
 //! degrades to a logged warning instead of failing builds.
 
 use chrono::{DateTime, TimeZone, Utc};
+use sea_orm::sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sea_orm::{
     sea_query::OnConflict, ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection,
-    EntityTrait, QueryFilter, QueryOrder, QuerySelect,
+    EntityTrait, QueryFilter, QueryOrder, QuerySelect, SqlxPostgresConnector,
 };
 
 use crate::entity::{build_jobs, gh_secret_sync_runs, webhook_deliveries};
@@ -24,6 +25,44 @@ use crate::{BuildJobRecord, BuildStatus};
 pub(crate) use crate::db_capabilities::{DatabaseCapabilityProfile, DatabaseProfileError};
 
 pub(crate) use crate::db_pool::{connect, DatabaseConnectError};
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum DatabaseConnectError {
+    Profile(DatabaseProfileError),
+    InvalidDatabaseUrl,
+    ConnectFailed,
+}
+
+pub async fn connect(
+    database_url: &str,
+    profile: DatabaseCapabilityProfile,
+) -> Result<DatabaseConnection, DatabaseConnectError> {
+    if !profile.permits_write_pool() {
+        return Err(DatabaseConnectError::Profile(
+            DatabaseProfileError::ReadOnlyOrMigrator,
+        ));
+    }
+
+    let application_name = format!("dd-build-server-{}", profile.as_str());
+    let options = database_url
+        .parse::<PgConnectOptions>()
+        .map_err(|_| DatabaseConnectError::InvalidDatabaseUrl)?
+        .application_name(&application_name);
+    let pool = PgPoolOptions::new()
+        .max_connections(8)
+        .min_connections(1)
+        .acquire_timeout(Duration::from_secs(10))
+        .idle_timeout(Some(Duration::from_secs(300)))
+        .connect_with(options)
+        .await
+        .map_err(|_| DatabaseConnectError::ConnectFailed)?;
+    let db = SqlxPostgresConnector::from_sqlx_postgres_pool(pool);
+    tracing::info!(
+        database_profile = profile.as_str(),
+        "build-server database connected; migrations are not run at boot — converge the schema \
+         with scripts/dpm.sh (contract: remote/libs/pg-defs/schema/databases/dd_build_server)"
+    );
+    Ok(db)
+}
 
 fn ms_to_datetime(ms: u128) -> DateTime<Utc> {
     Utc.timestamp_millis_opt(ms as i64)

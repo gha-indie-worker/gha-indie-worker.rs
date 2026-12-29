@@ -1,0 +1,1 @@
+{"$message_type":"unused_extern","lint_level":"force-warn","unused_extern_names":["async_nats","axum","base64","chrono","crypto_box","futures_util","hex","hmac","log","reqwest","sea_orm","serde","serde_json","sha2","subtle","time","tokio","tokio_util","tower","tracing","uuid"]}
