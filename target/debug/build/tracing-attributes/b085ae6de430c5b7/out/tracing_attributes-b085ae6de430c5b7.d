@@ -1,7 +1,0 @@
-/private/var/folders/py/p02bb3nd7n7_n9bplqrp27vh0000gp/T/opencode/orgs-work/gha-indie-worker/gha-indie-worker.rs/target/debug/build/tracing-attributes/b085ae6de430c5b7/out/tracing_attributes-b085ae6de430c5b7.d: /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tracing-attributes-0.1.31/src/lib.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tracing-attributes-0.1.31/src/attr.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tracing-attributes-0.1.31/src/expand.rs
-
-/private/var/folders/py/p02bb3nd7n7_n9bplqrp27vh0000gp/T/opencode/orgs-work/gha-indie-worker/gha-indie-worker.rs/target/debug/build/tracing-attributes/b085ae6de430c5b7/out/libtracing_attributes-b085ae6de430c5b7.dylib: /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tracing-attributes-0.1.31/src/lib.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tracing-attributes-0.1.31/src/attr.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tracing-attributes-0.1.31/src/expand.rs
-
-/Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tracing-attributes-0.1.31/src/lib.rs:
-/Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tracing-attributes-0.1.31/src/attr.rs:
-/Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tracing-attributes-0.1.31/src/expand.rs:
