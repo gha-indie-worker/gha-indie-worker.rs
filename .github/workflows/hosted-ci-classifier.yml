@@ -76,6 +76,7 @@ jobs:
           while IFS= read -r -d '' path; do
             case "$path" in
               src/hosted_ci.rs|.github/workflows/hosted-ci-classifier.yml|.github/workflows/github-readiness-audit.yml|scripts/github_readiness_audit.py|tests/test_github_readiness_audit.py|docs/github-readiness-audit.md|generated/README.md|.github/workflows/sourcefree-optional-varargs-20261019.yml|src/ecr.rs|src/exec.rs|src/gh_secrets.rs|src/http.rs|src/validation.rs|tests/sourcefree_optional_varargs_20261019.py|tests/sourcefree_v3_empty_call_20261020.py|tests/sourcefree_v3_type_budget_20261020.py)
+              src/hosted_ci.rs|.github/workflows/hosted-ci-classifier.yml|.github/workflows/github-readiness-audit.yml|scripts/github_readiness_audit.py|tests/test_github_readiness_audit.py|docs/github-readiness-audit.md|generated/README.md|.github/workflows/manual-runner-yaml-conformance.yml|src/ecr.rs|src/exec.rs|src/gh_secrets.rs|src/http.rs|src/validation.rs)
                 ;;
               src/db.rs|src/db_pool.rs|src/db_capabilities.rs|src/main.rs|tests/database_capability_wiring.rs|tests/db_pool_integration/*|tests/db_pool_integration/src/*|.github/workflows/database-capability-policy.yml)
                 db_changed=true
