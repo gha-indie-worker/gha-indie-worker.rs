@@ -29,6 +29,7 @@ mod jobs;
 mod lambda_exec;
 mod nats_submit;
 mod profiles;
+mod report_admission_core;
 mod report_intent;
 mod state;
 mod types;
