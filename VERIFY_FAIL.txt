@@ -1,0 +1,9 @@
+CLIPPY:
+error: no matching package named `dd-nats-subject-defs` found
+location searched: /private/var/folders/py/p02bb3nd7n7_n9bplqrp27vh0000gp/T/opencode/orgs-work/libs/nats/subject-defs/generated/rust
+required by package `dd-build-server v0.1.0 (/private/var/folders/py/p02bb3nd7n7_n9bplqrp27vh0000gp/T/opencode/orgs-work/gha-indie-worker/gha-indie-worker.rs)`
+
+TEST:
+error: no matching package named `dd-nats-subject-defs` found
+location searched: /private/var/folders/py/p02bb3nd7n7_n9bplqrp27vh0000gp/T/opencode/orgs-work/libs/nats/subject-defs/generated/rust
+required by package `dd-build-server v0.1.0 (/private/var/folders/py/p02bb3nd7n7_n9bplqrp27vh0000gp/T/opencode/orgs-work/gha-indie-worker/gha-indie-worker.rs)`
