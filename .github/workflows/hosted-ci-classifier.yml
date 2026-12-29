@@ -75,8 +75,7 @@ jobs:
           db_changed=false
           while IFS= read -r -d '' path; do
             case "$path" in
-              src/hosted_ci.rs|.github/workflows/hosted-ci-classifier.yml|.github/workflows/github-readiness-audit.yml|scripts/github_readiness_audit.py|tests/test_github_readiness_audit.py|docs/github-readiness-audit.md|generated/README.md|.github/workflows/oreslang-source-free-java25-capacity.yml|src/ecr.rs|src/exec.rs|src/gh_secrets.rs|src/http.rs|src/validation.rs)
-              src/hosted_ci.rs|.github/workflows/hosted-ci-classifier.yml|.github/workflows/github-readiness-audit.yml|scripts/github_readiness_audit.py|tests/test_github_readiness_audit.py|docs/github-readiness-audit.md|generated/README.md|.github/workflows/manual-runner-yaml-conformance.yml|src/ecr.rs|src/exec.rs|src/gh_secrets.rs|src/http.rs|src/validation.rs)
+                            src/hosted_ci.rs|.github/workflows/hosted-ci-classifier.yml|.github/workflows/github-readiness-audit.yml|scripts/github_readiness_audit.py|tests/test_github_readiness_audit.py|docs/github-readiness-audit.md|generated/README.md|.github/workflows/oreslang-source-free-java25-capacity.yml|src/ecr.rs|src/exec.rs|src/gh_secrets.rs|src/http.rs|src/validation.rs|src/hosted_ci.rs|.github/workflows/manual-runner-yaml-conformance.yml)
                 ;;
               src/db.rs|src/db_pool.rs|src/db_capabilities.rs|src/main.rs|tests/database_capability_wiring.rs|tests/db_pool_integration/*|tests/db_pool_integration/src/*|.github/workflows/database-capability-policy.yml)
                 db_changed=true
