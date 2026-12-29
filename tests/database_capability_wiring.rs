@@ -9,6 +9,9 @@ fn read(path: &str) -> String {
 
 #[test]
 fn pool_authority_gate_precedes_url_parsing_and_network_io() {
+    // Compile the exact pool module in a standalone SeaORM/Postgres crate.
+    // This source-order assertion additionally guards against early network IO.
+    let db = read("src/db_pool.rs");
     let db = read("src/db.rs");
     let guard = db
         .find("if !profile.permits_write_pool()")
@@ -37,6 +40,7 @@ fn server_requires_explicit_profile_for_configured_database() {
         .find("first_env(&[\"BUILD_SERVER_DATABASE_PROFILE\"])")
         .expect("profile lookup");
     let parse = main
+        .find("DatabaseCapabilityProfile::parse(&profile_name)")
         .find("DatabaseCapabilityProfile::require_writer(&profile_name)")
         .expect("profile parse");
     let connect = main
@@ -69,6 +73,9 @@ fn connection_failure_does_not_log_password_or_run_migrations() {
     assert!(main.contains("connect failed (message suppressed to avoid leaking the DSN)"));
     assert!(!main.contains("Database::migrate"));
     let db = read("src/db.rs");
+    let pool = read("src/db_pool.rs");
+    assert!(!db.contains("Database::migrate"));
+    assert!(!pool.contains("Database::migrate"));
     assert!(!db.contains("Database::migrate"));
 }
 

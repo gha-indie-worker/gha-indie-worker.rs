@@ -18,13 +18,13 @@ use sea_orm::{
     sea_query::OnConflict, ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection,
     EntityTrait, QueryFilter, QueryOrder, QuerySelect, SqlxPostgresConnector,
 };
-use std::time::Duration;
 
 use crate::entity::{build_jobs, gh_secret_sync_runs, webhook_deliveries};
 use crate::{BuildJobRecord, BuildStatus};
 
 pub(crate) use crate::db_capabilities::{DatabaseCapabilityProfile, DatabaseProfileError};
 
+pub(crate) use crate::db_pool::{connect, DatabaseConnectError};
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum DatabaseConnectError {
     Profile(DatabaseProfileError),
