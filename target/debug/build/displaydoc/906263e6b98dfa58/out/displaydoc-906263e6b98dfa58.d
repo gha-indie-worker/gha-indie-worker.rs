@@ -1,8 +1,0 @@
-/private/var/folders/py/p02bb3nd7n7_n9bplqrp27vh0000gp/T/opencode/orgs-work/gha-indie-worker/gha-indie-worker.rs/target/debug/build/displaydoc/906263e6b98dfa58/out/displaydoc-906263e6b98dfa58.d: /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/displaydoc-0.2.5/src/lib.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/displaydoc-0.2.5/src/attr.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/displaydoc-0.2.5/src/expand.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/displaydoc-0.2.5/src/fmt.rs
-
-/private/var/folders/py/p02bb3nd7n7_n9bplqrp27vh0000gp/T/opencode/orgs-work/gha-indie-worker/gha-indie-worker.rs/target/debug/build/displaydoc/906263e6b98dfa58/out/libdisplaydoc-906263e6b98dfa58.dylib: /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/displaydoc-0.2.5/src/lib.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/displaydoc-0.2.5/src/attr.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/displaydoc-0.2.5/src/expand.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/displaydoc-0.2.5/src/fmt.rs
-
-/Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/displaydoc-0.2.5/src/lib.rs:
-/Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/displaydoc-0.2.5/src/attr.rs:
-/Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/displaydoc-0.2.5/src/expand.rs:
-/Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/displaydoc-0.2.5/src/fmt.rs:
