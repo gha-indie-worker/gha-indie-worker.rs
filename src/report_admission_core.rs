@@ -73,7 +73,11 @@ mod tests {
     fn exact_revision_and_attempt_match_case_insensitive_repo_spelling() {
         let head = "a".repeat(40);
         let expected = identity(&head);
-        let actual = AttemptIdentity { owner: "ACME", repo: "CI", ..expected };
+        let actual = AttemptIdentity {
+            owner: "ACME",
+            repo: "CI",
+            ..expected
+        };
         assert!(same_attempt(expected, actual));
     }
 
@@ -88,18 +92,34 @@ mod tests {
     fn wrong_app_installation_cannot_reuse_check_attempt() {
         let a = "a".repeat(40);
         let expected = identity(&a);
-        assert!(!same_attempt(expected, AttemptIdentity {
-            installation_id: Some(99), ..expected
-        }));
-        assert!(!same_attempt(expected, AttemptIdentity {
-            attempt_id: "delivery-002", ..expected
-        }));
-        assert!(!same_attempt(expected, AttemptIdentity {
-            repo: "other", ..expected
-        }));
-        assert!(!same_attempt(expected, AttemptIdentity {
-            owner: "other", ..expected
-        }));
+        assert!(!same_attempt(
+            expected,
+            AttemptIdentity {
+                installation_id: Some(99),
+                ..expected
+            }
+        ));
+        assert!(!same_attempt(
+            expected,
+            AttemptIdentity {
+                attempt_id: "delivery-002",
+                ..expected
+            }
+        ));
+        assert!(!same_attempt(
+            expected,
+            AttemptIdentity {
+                repo: "other",
+                ..expected
+            }
+        ));
+        assert!(!same_attempt(
+            expected,
+            AttemptIdentity {
+                owner: "other",
+                ..expected
+            }
+        ));
     }
 
     #[test]

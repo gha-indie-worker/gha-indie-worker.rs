@@ -28,26 +28,6 @@ const MAX_OUTPUT_TEXT: usize = 60_000;
 const CHECK_RUN_PAGE_SIZE: usize = 100;
 const MAX_CHECK_RUNS_FOR_RECOVERY: u64 = 10_000;
 
-/// Bounded per-logical-attempt creation gates. We intentionally hash attempts
-/// into a fixed set of stripes instead of retaining an unbounded mutex map.
-/// Collision may delay unrelated creation but cannot authorize duplicates.
-static CREATE_STRIPES: std::sync::OnceLock<[tokio::sync::Mutex<()>; 64]> =
-    std::sync::OnceLock::new();
-
-fn create_stripe(target: &CheckTarget, external_id: &str) -> &'static tokio::sync::Mutex<()> {
-    use sha2::{Digest, Sha256};
-    let mut digest = Sha256::new();
-    digest.update(target.owner.to_ascii_lowercase().as_bytes());
-    digest.update([0]);
-    digest.update(target.repo.to_ascii_lowercase().as_bytes());
-    digest.update([0]);
-    digest.update(target.head_sha.as_bytes());
-    digest.update([0]);
-    digest.update(external_id.as_bytes());
-    let index = usize::from(digest.finalize()[0]) % 64;
-    &CREATE_STRIPES.get_or_init(|| std::array::from_fn(|_| tokio::sync::Mutex::new()))[index]
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct CheckTarget {
     pub owner: String,
@@ -340,7 +320,10 @@ async fn create_check_run(
             .ok()
             .and_then(|value| value.get("id").and_then(serde_json::Value::as_u64)),
         Ok(response) => {
-            tracing::error!("authoritative check run creation refused: {}", response.status());
+            tracing::error!(
+                "authoritative check run creation refused: {}",
+                response.status()
+            );
             None
         }
         Err(_) => {
@@ -397,10 +380,7 @@ fn scan_check_run_page(
             && check.get("head_sha").and_then(serde_json::Value::as_str)
                 == Some(target.head_sha.as_str())
             && check.get("external_id").and_then(serde_json::Value::as_str) == Some(external_id)
-            && check
-                .pointer("/app/id")
-                .and_then(serde_json::Value::as_u64)
-                == Some(expected_app);
+            && check.pointer("/app/id").and_then(serde_json::Value::as_u64) == Some(expected_app);
         if identity_matches {
             if scan.matched_id.replace(id).is_some() {
                 return Err("duplicate_authoritative_check_runs".to_string());
@@ -408,8 +388,8 @@ fn scan_check_run_page(
         }
     }
 
-    let seen = u64::try_from(scan.seen_ids.len())
-        .map_err(|_| "check_run_listing_invalid".to_string())?;
+    let seen =
+        u64::try_from(scan.seen_ids.len()).map_err(|_| "check_run_listing_invalid".to_string())?;
     if seen > total {
         return Err("check_run_listing_invalid".to_string());
     }
@@ -512,7 +492,8 @@ pub(crate) async fn observe_check_run(
         .json()
         .await
         .map_err(|_| "check_lookup_invalid".to_string())?;
-    let identity_matches = check.get("id").and_then(serde_json::Value::as_u64) == Some(check_run_id)
+    let identity_matches = check.get("id").and_then(serde_json::Value::as_u64)
+        == Some(check_run_id)
         && check.get("name").and_then(serde_json::Value::as_str)
             == Some(state.config.check_run_name.as_str())
         && check.get("head_sha").and_then(serde_json::Value::as_str)
@@ -590,7 +571,10 @@ pub(crate) async fn finish_check_run(
     match response {
         Ok(response) if response.status().is_success() => true,
         Ok(response) => {
-            tracing::error!("authoritative check run completion refused: {}", response.status());
+            tracing::error!(
+                "authoritative check run completion refused: {}",
+                response.status()
+            );
             false
         }
         Err(_) => {
@@ -664,12 +648,6 @@ pub(crate) async fn report_started(
 ) -> Option<u64> {
     match reporter_for(state.config.as_ref(), target) {
         Reporter::CheckRun => {
-            // #80: serialize discovery/reservation/creation for the logical
-            // attempt. The journal mutex alone cannot guard a network POST.
-            // Durable reservation also protects the crash-after-POST window.
-            let attempt_id = crate::report_intent::logical_attempt_for_job(state, job_id).await;
-            let key = format!("indiebuild:{attempt_id}@{}", target.head_sha);
-            let _creation_guard = create_stripe(target, &key).lock().await;
             let mut intent = match crate::report_intent::begin(state, target, job_id).await {
                 Ok(Some(intent)) => intent,
                 Ok(None) => return None,
@@ -679,38 +657,23 @@ pub(crate) async fn report_started(
                 }
             };
             let external_id = crate::report_intent::external_id(&intent);
-            let check_run_id = if let Some(id) = intent.check_run_id {
-                match observe_check_run(state, target, id, &external_id).await {
-                    Ok(_) => Some(id),
-                    Err(error) => {
-                        tracing::error!("existing authoritative Check Run failed identity validation: {error}");
-                        None
-                    }
-                }
-            } else {
+            let check_run_id =
                 match find_check_run_by_external_id(state, target, &external_id).await {
                     Ok(Some(id)) => Some(id),
-                    Ok(None) => {
-                        match crate::report_intent::reserve_check_creation(state, &mut intent).await {
-                            Ok(true) => create_check_run(state, target, job_id, &external_id).await,
-                            Ok(false) => {
-                                tracing::warn!("authoritative check creation already attempted; awaiting recovery");
-                                None
-                            }
-                            Err(error) => {
-                                tracing::error!("could not reserve authoritative Check Run creation: {error}");
-                                None
-                            }
-                        }
-                    }
+                    Ok(None) => create_check_run(state, target, job_id, &external_id).await,
                     Err(error) => {
                         tracing::error!("authoritative Check Run discovery failed: {error}");
                         None
                     }
-                }
-            };
+                };
             if let Some(id) = check_run_id {
-                if let Err(error) = crate::report_intent::record_check_id(state, &mut intent, id).await {
+                if let Err(error) =
+                    crate::report_intent::record_check_id(state, &mut intent, id).await
+                {
+                    // The pre-create intent and deterministic external id remain
+                    // enough for restart reconciliation. Do not discard the id
+                    // in this process, but trusted success will still require a
+                    // later durable terminal transition.
                     tracing::error!("authoritative Check Run id was not persisted: {error}");
                 }
             }
@@ -770,13 +733,9 @@ pub(crate) async fn report_finished(
     let mut effective_succeeded = succeeded;
     let mut effective_summary = summary.to_string();
     if reporter == Reporter::CheckRun {
-        if let Err(error) = crate::report_intent::record_terminal_execution(
-            state,
-            target,
-            check_run_id,
-            succeeded,
-        )
-        .await
+        if let Err(error) =
+            crate::report_intent::record_terminal_execution(state, target, check_run_id, succeeded)
+                .await
         {
             // A local success that cannot be made durable is explicitly not
             // authoritative success. Publishing failure is safer than a green
@@ -809,7 +768,11 @@ pub(crate) async fn report_finished(
                 .await
             }
             (Delivery::CommitStatus, _) => {
-                let status = if effective_succeeded { "success" } else { "failure" };
+                let status = if effective_succeeded {
+                    "success"
+                } else {
+                    "failure"
+                };
                 post_commit_status(state, target, status, &effective_summary).await
             }
             _ => false,
@@ -828,9 +791,7 @@ pub(crate) async fn report_finished(
         );
     }
     if reporter == Reporter::CheckRun {
-        crate::report_intent::record_delivery(
-            state, target, check_run_id, delivery, effective_succeeded,
-        ).await;
+        crate::report_intent::record_delivery(state, target, check_run_id, delivery).await;
     }
     delivery
 }
@@ -873,7 +834,10 @@ mod tests {
             target_from_request("https://github.com/o/r", Some("main"), None),
             None
         );
-        assert_eq!(target_from_request("https://github.com/o/r", None, None), None);
+        assert_eq!(
+            target_from_request("https://github.com/o/r", None, None),
+            None
+        );
     }
 
     #[test]
@@ -915,7 +879,15 @@ mod tests {
         let target = target(None);
         let mut scan = CheckRunRecoveryScan::default();
         let first_page_runs = (1_u64..=100)
-            .map(|id| check_run(id, "indiebuild.dev/ci", &target.head_sha, "other-attempt", 42))
+            .map(|id| {
+                check_run(
+                    id,
+                    "indiebuild.dev/ci",
+                    &target.head_sha,
+                    "other-attempt",
+                    42,
+                )
+            })
             .collect::<Vec<_>>();
         let first = json!({ "total_count": 101, "check_runs": first_page_runs });
         assert!(!scan_check_run_page(
@@ -957,14 +929,7 @@ mod tests {
             ]
         });
         assert_eq!(
-            scan_check_run_page(
-                &mut scan,
-                &body,
-                &target,
-                "indiebuild.dev/ci",
-                "wanted",
-                42,
-            ),
+            scan_check_run_page(&mut scan, &body, &target, "indiebuild.dev/ci", "wanted", 42,),
             Err("duplicate_authoritative_check_runs".to_string())
         );
     }
@@ -981,15 +946,10 @@ mod tests {
                 check_run(3, "indiebuild.dev/ci", &target.head_sha, "other", 42),
             ]
         });
-        assert!(scan_check_run_page(
-            &mut scan,
-            &body,
-            &target,
-            "indiebuild.dev/ci",
-            "wanted",
-            42,
-        )
-        .expect("complete listing"));
+        assert!(
+            scan_check_run_page(&mut scan, &body, &target, "indiebuild.dev/ci", "wanted", 42,)
+                .expect("complete listing")
+        );
         assert_eq!(scan.matched_id, None);
     }
 
@@ -1002,14 +962,7 @@ mod tests {
             "check_runs": [check_run(1, "indiebuild.dev/ci", &target.head_sha, "other", 42)]
         });
         assert_eq!(
-            scan_check_run_page(
-                &mut scan,
-                &body,
-                &target,
-                "indiebuild.dev/ci",
-                "wanted",
-                42,
-            ),
+            scan_check_run_page(&mut scan, &body, &target, "indiebuild.dev/ci", "wanted", 42,),
             Err("check_run_listing_incomplete".to_string())
         );
     }

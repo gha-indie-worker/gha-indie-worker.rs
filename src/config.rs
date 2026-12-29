@@ -127,14 +127,19 @@ pub(crate) fn validate_reporting_config(config: &Config) -> Result<(), String> {
         return Err("GitHub reporting contexts must not be empty".to_string());
     }
     if config.check_run_name == config.advisory_status_context {
-        return Err("authoritative and advisory GitHub reporting contexts must be distinct".to_string());
+        return Err(
+            "authoritative and advisory GitHub reporting contexts must be distinct".to_string(),
+        );
     }
     if config.reporting_mode == ReportingMode::AppRequired {
         if config.github_app_id.is_none() {
             return Err("app-required reporting needs BUILD_SERVER_GITHUB_APP_ID".to_string());
         }
         if config.github_app_private_key.is_none() {
-            return Err("app-required reporting needs a readable BUILD_SERVER_GITHUB_APP_PRIVATE_KEY_PATH".to_string());
+            return Err(
+                "app-required reporting needs a readable BUILD_SERVER_GITHUB_APP_PRIVATE_KEY_PATH"
+                    .to_string(),
+            );
         }
     }
     Ok(())
@@ -246,12 +251,14 @@ pub(crate) fn config_from_env() -> Config {
     let github_token = first_env(&["BUILD_SERVER_GIT_TOKEN", "GH_PAT"]);
     // Read once, so the key lives in this process and nowhere else. Startup
     // validation makes an unreadable key fatal only in app-required mode.
-    let github_app_private_key = first_env(&["BUILD_SERVER_GITHUB_APP_PRIVATE_KEY_PATH"])
-        .and_then(|path| match std::fs::read_to_string(&path) {
-            Ok(contents) => Some(contents),
-            Err(error) => {
-                tracing::error!("cannot read GitHub App private key at {path}: {error}");
-                None
+    let github_app_private_key =
+        first_env(&["BUILD_SERVER_GITHUB_APP_PRIVATE_KEY_PATH"]).and_then(|path| {
+            match std::fs::read_to_string(&path) {
+                Ok(contents) => Some(contents),
+                Err(error) => {
+                    tracing::error!("cannot read GitHub App private key at {path}: {error}");
+                    None
+                }
             }
         });
     let git_http_auth_header = github_token.as_deref().map(|token| {

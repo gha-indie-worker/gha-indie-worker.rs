@@ -93,11 +93,7 @@ fn report_root(state: &AppState) -> PathBuf {
 fn intent_identity(intent: &ReportIntent) -> String {
     format!(
         "{}/{}@{}:{}:{}",
-        intent.owner,
-        intent.repo,
-        intent.head_sha,
-        intent.check_context,
-        intent.logical_attempt_id
+        intent.owner, intent.repo, intent.head_sha, intent.check_context, intent.logical_attempt_id
     )
 }
 
@@ -109,9 +105,9 @@ fn intent_path(root: &Path, intent: &ReportIntent) -> PathBuf {
 fn safe_attempt_id(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 256
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':' | b'@'))
+        && value.bytes().all(|byte| {
+            byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':' | b'@')
+        })
 }
 
 fn safe_repo_component(value: &str) -> bool {
@@ -138,7 +134,12 @@ fn validate(intent: &ReportIntent) -> Result<(), String> {
     if intent.check_context.is_empty()
         || intent.check_context.len() > 256
         || intent.check_context.chars().any(char::is_control)
-        || intent.reporter_app_id.parse::<u64>().ok().filter(|id| *id > 0).is_none()
+        || intent
+            .reporter_app_id
+            .parse::<u64>()
+            .ok()
+            .filter(|id| *id > 0)
+            .is_none()
         || intent.installation_candidate == Some(0)
     {
         return Err("invalid report-intent authority".to_string());
@@ -190,7 +191,8 @@ fn apply_terminal_execution(
                 ExecutionState::Failed
             };
             intent.execution_finished_at_ms = Some(finished_at_ms);
-            intent.desired_conclusion = Some(if succeeded { "success" } else { "failure" }.to_string());
+            intent.desired_conclusion =
+                Some(if succeeded { "success" } else { "failure" }.to_string());
             Ok(true)
         }
         (ExecutionState::Succeeded, true) | (ExecutionState::Failed, false) => Ok(false),
@@ -225,7 +227,11 @@ async fn ensure_report_root(state: &AppState) -> Result<PathBuf, String> {
                 return Err("report-intent root must be an unaliased directory".to_string());
             }
         }
-        Err(error) => return Err(format!("could not inspect report-intent directory: {error}")),
+        Err(error) => {
+            return Err(format!(
+                "could not inspect report-intent directory: {error}"
+            ))
+        }
     }
     Ok(root)
 }
@@ -251,7 +257,9 @@ async fn persist(state: &AppState, intent: &ReportIntent) -> Result<(), String> 
     let path = intent_path(&root, intent);
     let temp = root.join(format!(
         ".{}.{}.tmp",
-        path.file_stem().and_then(|value| value.to_str()).unwrap_or("intent"),
+        path.file_stem()
+            .and_then(|value| value.to_str())
+            .unwrap_or("intent"),
         uuid::Uuid::new_v4()
     ));
     let bytes = serde_json::to_vec(intent)
@@ -281,7 +289,9 @@ async fn persist(state: &AppState, intent: &ReportIntent) -> Result<(), String> 
         // durable prior version. The production Windows adapter needs
         // ReplaceFileW or a transactional database, not delete-and-rename.
         let _ = fs::remove_file(&temp).await;
-        return Err(format!("atomic report-intent replacement unavailable: {error}"));
+        return Err(format!(
+            "atomic report-intent replacement unavailable: {error}"
+        ));
     }
     sync_parent_directory(&root)?;
     Ok(())
@@ -291,7 +301,8 @@ async fn read_intent_path(path: &Path) -> Result<ReportIntent, String> {
     let metadata = fs::symlink_metadata(path)
         .await
         .map_err(|error| format!("could not inspect report intent: {error}"))?;
-    if metadata.file_type().is_symlink() || !metadata.is_file() || metadata.len() > MAX_INTENT_BYTES {
+    if metadata.file_type().is_symlink() || !metadata.is_file() || metadata.len() > MAX_INTENT_BYTES
+    {
         return Err("unsafe report-intent file".to_string());
     }
     let bytes = fs::read(path)
@@ -301,7 +312,8 @@ async fn read_intent_path(path: &Path) -> Result<ReportIntent, String> {
         .map_err(|error| format!("invalid report-intent JSON: {error}"))?;
     validate(&intent)?;
     let expected_name = intent_path(
-        path.parent().ok_or_else(|| "missing report-intent parent".to_string())?,
+        path.parent()
+            .ok_or_else(|| "missing report-intent parent".to_string())?,
         &intent,
     );
     if path != expected_name {
@@ -310,7 +322,10 @@ async fn read_intent_path(path: &Path) -> Result<ReportIntent, String> {
     Ok(intent)
 }
 
-async fn load_durable_intent(state: &AppState, expected: &ReportIntent) -> Result<ReportIntent, String> {
+async fn load_durable_intent(
+    state: &AppState,
+    expected: &ReportIntent,
+) -> Result<ReportIntent, String> {
     let root = ensure_report_root(state).await?;
     let path = intent_path(&root, expected);
     let current = read_intent_path(&path).await?;
@@ -445,8 +460,7 @@ fn intent_matches_target(intent: &ReportIntent, target: &CheckTarget) -> bool {
 }
 
 fn check_binding_matches(intent: &ReportIntent, check_run_id: Option<u64>) -> bool {
-    intent.check_run_id == check_run_id
-        || (check_run_id.is_some() && intent.check_run_id.is_none())
+    intent.check_run_id == check_run_id || (check_run_id.is_some() && intent.check_run_id.is_none())
 }
 
 pub(crate) async fn record_terminal_execution(
@@ -462,7 +476,9 @@ pub(crate) async fn record_terminal_execution(
     let mut intents = load_all(state).await?;
     let matches = intents
         .iter_mut()
-        .filter(|intent| intent_matches_target(intent, target) && check_binding_matches(intent, check_run_id))
+        .filter(|intent| {
+            intent_matches_target(intent, target) && check_binding_matches(intent, check_run_id)
+        })
         .collect::<Vec<_>>();
     if matches.len() != 1 {
         return Err(format!(
@@ -507,7 +523,9 @@ pub(crate) async fn record_delivery(
     };
     let matches = intents
         .iter_mut()
-        .filter(|intent| intent_matches_target(intent, target) && check_binding_matches(intent, check_run_id))
+        .filter(|intent| {
+            intent_matches_target(intent, target) && check_binding_matches(intent, check_run_id)
+        })
         .collect::<Vec<_>>();
     if matches.len() != 1 {
         state
@@ -528,24 +546,27 @@ pub(crate) async fn record_delivery(
         }
     }
     match delivery {
-        Delivery::CheckRun if crate::report_admission_core::may_mark_delivered(
-            intent.check_run_id,
-            check_run_id,
-            intent.execution_state != ExecutionState::Active,
-            intent.desired_conclusion.is_some(),
-        ) && crate::report_admission_core::conclusion_matches(
-            intent.desired_conclusion.as_deref(),
-            reported_success,
-        ) =>
+        Delivery::CheckRun
+            if crate::report_admission_core::may_mark_delivered(
+                intent.check_run_id,
+                check_run_id,
+                intent.execution_state != ExecutionState::Active,
+                intent.desired_conclusion.is_some(),
+            ) && crate::report_admission_core::conclusion_matches(
+                intent.desired_conclusion.as_deref(),
+                reported_success,
+            ) =>
         {
             intent.report_delivery_state = ReportDeliveryState::Delivered;
             intent.last_report_error_class = None;
-            intent.last_observed_check_state = Some(
-                format!("completed:{}", intent.desired_conclusion.as_deref().unwrap_or("unknown")),
-            );
+            intent.last_observed_check_state = Some(format!(
+                "completed:{}",
+                intent.desired_conclusion.as_deref().unwrap_or("unknown")
+            ));
         }
         Delivery::CheckRun => {
-            intent.last_report_error_class = Some("delivery_mismatch_or_unproven_terminal".to_string());
+            intent.last_report_error_class =
+                Some("delivery_mismatch_or_unproven_terminal".to_string());
         }
         Delivery::Undelivered | Delivery::NotConfigured => {
             intent.last_report_error_class = Some("undelivered".to_string());
@@ -567,7 +588,11 @@ async fn load_all(state: &AppState) -> Result<Vec<ReportIntent>, String> {
             report_root(state)
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(format!("could not inspect report-intent directory: {error}")),
+        Err(error) => {
+            return Err(format!(
+                "could not inspect report-intent directory: {error}"
+            ))
+        }
     };
     let mut entries = fs::read_dir(&root)
         .await
@@ -602,12 +627,17 @@ fn counts_as_unresolved(intent: &ReportIntent) -> bool {
 async fn refresh_unresolved_count(state: &AppState) {
     let unresolved = load_all(state)
         .await
-        .map(|intents| intents.iter().filter(|intent| counts_as_unresolved(intent)).count())
+        .map(|intents| {
+            intents
+                .iter()
+                .filter(|intent| counts_as_unresolved(intent))
+                .count()
+        })
         .unwrap_or(1);
-    state
-        .counters
-        .unresolved_report_intents
-        .store(u64::try_from(unresolved).unwrap_or(u64::MAX), Ordering::Relaxed);
+    state.counters.unresolved_report_intents.store(
+        u64::try_from(unresolved).unwrap_or(u64::MAX),
+        Ordering::Relaxed,
+    );
 }
 
 fn target_for_intent(intent: &ReportIntent) -> CheckTarget {
@@ -651,7 +681,10 @@ fn job_matches_intent(intent: &ReportIntent, job: &crate::types::BuildJobRecord)
             owner: &target.owner,
             repo: &target.repo,
             head_sha: &target.head_sha,
-            attempt_id: job.request.request_id.as_deref()
+            attempt_id: job
+                .request
+                .request_id
+                .as_deref()
                 .filter(|value| safe_attempt_id(value))
                 .unwrap_or(&job.id),
             installation_id: target.installation_id,
@@ -686,35 +719,37 @@ async fn reconcile_one(state: &AppState, intent: &mut ReportIntent) {
                 intent.last_observed_check_state = Some("untrusted_job_identity".to_string());
             } else {
                 match job.status {
-                BuildStatus::Queued | BuildStatus::Running => return,
-                BuildStatus::Succeeded => {
-                    if apply_terminal_execution(
-                        intent,
-                        true,
-                        job.finished_at_ms
-                            .and_then(|value| u64::try_from(value).ok())
-                            .unwrap_or_else(now_ms),
-                    )
-                    .is_err()
-                    {
-                        intent.report_delivery_state = ReportDeliveryState::PermanentFailure;
-                        intent.last_report_error_class = Some("execution_outcome_conflict".to_string());
+                    BuildStatus::Queued | BuildStatus::Running => return,
+                    BuildStatus::Succeeded => {
+                        if apply_terminal_execution(
+                            intent,
+                            true,
+                            job.finished_at_ms
+                                .and_then(|value| u64::try_from(value).ok())
+                                .unwrap_or_else(now_ms),
+                        )
+                        .is_err()
+                        {
+                            intent.report_delivery_state = ReportDeliveryState::PermanentFailure;
+                            intent.last_report_error_class =
+                                Some("execution_outcome_conflict".to_string());
+                        }
                     }
-                }
-                BuildStatus::Failed => {
-                    if apply_terminal_execution(
-                        intent,
-                        false,
-                        job.finished_at_ms
-                            .and_then(|value| u64::try_from(value).ok())
-                            .unwrap_or_else(now_ms),
-                    )
-                    .is_err()
-                    {
-                        intent.report_delivery_state = ReportDeliveryState::PermanentFailure;
-                        intent.last_report_error_class = Some("execution_outcome_conflict".to_string());
+                    BuildStatus::Failed => {
+                        if apply_terminal_execution(
+                            intent,
+                            false,
+                            job.finished_at_ms
+                                .and_then(|value| u64::try_from(value).ok())
+                                .unwrap_or_else(now_ms),
+                        )
+                        .is_err()
+                        {
+                            intent.report_delivery_state = ReportDeliveryState::PermanentFailure;
+                            intent.last_report_error_class =
+                                Some("execution_outcome_conflict".to_string());
+                        }
                     }
-                }
                 }
             }
         } else {
@@ -730,12 +765,8 @@ async fn reconcile_one(state: &AppState, intent: &mut ReportIntent) {
     }
 
     if intent.check_run_id.is_none() {
-        match crate::checks::find_check_run_by_external_id(
-            state,
-            &target,
-            &external_id(intent),
-        )
-        .await
+        match crate::checks::find_check_run_by_external_id(state, &target, &external_id(intent))
+            .await
         {
             Ok(Some(id)) => {
                 if bind_check_id(intent, id).is_err() {
@@ -766,35 +797,38 @@ async fn reconcile_one(state: &AppState, intent: &mut ReportIntent) {
         return;
     };
 
-    let observed = match crate::checks::observe_check_run(
-        state,
-        &target,
-        check_run_id,
-        &external_id(intent),
-    )
-    .await
-    {
-        Ok(observed) => observed,
-        Err(error) => {
-            if matches!(error.as_str(), "check_not_found" | "check_identity_mismatch") {
-                intent.report_delivery_state = ReportDeliveryState::PermanentFailure;
-                intent.last_report_error_class = Some(error);
-            } else {
-                intent.last_report_error_class = Some(error);
+    let observed =
+        match crate::checks::observe_check_run(state, &target, check_run_id, &external_id(intent))
+            .await
+        {
+            Ok(observed) => observed,
+            Err(error) => {
+                if matches!(
+                    error.as_str(),
+                    "check_not_found" | "check_identity_mismatch"
+                ) {
+                    intent.report_delivery_state = ReportDeliveryState::PermanentFailure;
+                    intent.last_report_error_class = Some(error);
+                } else {
+                    intent.last_report_error_class = Some(error);
+                }
+                intent.last_observed_check_state = Some("lookup_error".to_string());
+                intent.report_attempt_count = intent.report_attempt_count.saturating_add(1);
+                intent.last_report_attempt_at_ms = Some(now_ms());
+                let _ = persist(state, intent).await;
+                return;
             }
-            intent.last_observed_check_state = Some("lookup_error".to_string());
-            intent.report_attempt_count = intent.report_attempt_count.saturating_add(1);
-            intent.last_report_attempt_at_ms = Some(now_ms());
-            let _ = persist(state, intent).await;
-            return;
-        }
-    };
+        };
 
     let desired_success = intent.desired_conclusion.as_deref() == Some("success");
     match observed {
         ObservedCheckState::Completed { conclusion } => {
             intent.last_observed_check_state = Some(format!("completed:{conclusion}"));
-            let expected = if desired_success { "success" } else { "failure" };
+            let expected = if desired_success {
+                "success"
+            } else {
+                "failure"
+            };
             if conclusion == expected {
                 intent.report_delivery_state = ReportDeliveryState::Reconciled;
                 intent.last_report_error_class = None;
@@ -809,7 +843,9 @@ async fn reconcile_one(state: &AppState, intent: &mut ReportIntent) {
             intent.last_report_attempt_at_ms = Some(now_ms());
             let summary = if desired_success {
                 "Recovered local success after worker restart."
-            } else if intent.last_report_error_class.as_deref() == Some("orphaned_execution_unknown") {
+            } else if intent.last_report_error_class.as_deref()
+                == Some("orphaned_execution_unknown")
+            {
                 "Worker restarted before the execution outcome could be proven; refusing success."
             } else {
                 "Recovered local failure after worker restart."
@@ -827,7 +863,11 @@ async fn reconcile_one(state: &AppState, intent: &mut ReportIntent) {
                 intent.report_delivery_state = ReportDeliveryState::Reconciled;
                 intent.last_observed_check_state = Some(format!(
                     "completed:{}",
-                    if desired_success { "success" } else { "failure" }
+                    if desired_success {
+                        "success"
+                    } else {
+                        "failure"
+                    }
                 ));
                 intent.last_report_error_class = None;
             } else {
@@ -891,7 +931,7 @@ mod tests {
             reporter_app_id: "42".to_string(),
             installation_candidate: Some(7),
             check_run_id: None,
-        check_create_attempted: false,
+            check_create_attempted: false,
             execution_state: ExecutionState::Active,
             execution_finished_at_ms: None,
             desired_conclusion: None,
@@ -976,7 +1016,8 @@ mod tests {
         let mut intent = test_intent();
         assert_eq!(apply_terminal_execution(&mut intent, true, 10), Ok(true));
         let binding_changed = bind_check_id(&mut intent, 7).expect("late binding");
-        let execution_changed = apply_terminal_execution(&mut intent, true, 20).expect("same outcome");
+        let execution_changed =
+            apply_terminal_execution(&mut intent, true, 20).expect("same outcome");
         assert!(binding_changed);
         assert!(!execution_changed);
         assert!(binding_changed || execution_changed);
@@ -991,10 +1032,14 @@ mod tests {
         let wire = serde_json::to_string(&intent).expect("serialize");
         assert!(wire.contains("check_create_attempted"));
         let mut old: serde_json::Value = serde_json::from_str(&wire).expect("json");
-        old.as_object_mut().expect("object").remove("check_create_attempted");
+        old.as_object_mut()
+            .expect("object")
+            .remove("check_create_attempted");
         let recovered: ReportIntent = serde_json::from_value(old).expect("legacy journal");
-        assert!(recovered.check_create_attempted,
-            "legacy journal must never blindly repeat an ambiguous GitHub POST");
+        assert!(
+            recovered.check_create_attempted,
+            "legacy journal must never blindly repeat an ambiguous GitHub POST"
+        );
         intent.check_create_attempted = true;
         assert!(validate(&intent).is_ok());
     }
