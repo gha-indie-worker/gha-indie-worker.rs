@@ -27,6 +27,7 @@ mod jobs;
 mod lambda_exec;
 mod nats_submit;
 mod profiles;
+mod scintilla_exec;
 mod state;
 mod types;
 mod util;
