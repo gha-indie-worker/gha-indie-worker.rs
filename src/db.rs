@@ -13,25 +13,51 @@
 //! degrades to a logged warning instead of failing builds.
 
 use chrono::{DateTime, TimeZone, Utc};
+use sea_orm::sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sea_orm::{
-    sea_query::OnConflict, ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectOptions,
-    Database, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, QuerySelect,
+    sea_query::OnConflict, ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection,
+    EntityTrait, QueryFilter, QueryOrder, QuerySelect, SqlxPostgresConnector,
 };
 use std::time::Duration;
 
 use crate::entity::{build_jobs, gh_secret_sync_runs, webhook_deliveries};
 use crate::{BuildJobRecord, BuildStatus};
 
-pub async fn connect(database_url: &str) -> Result<DatabaseConnection, sea_orm::DbErr> {
-    let mut opts = ConnectOptions::new(database_url.to_string());
-    opts.max_connections(8)
+pub(crate) use crate::db_capabilities::{DatabaseCapabilityProfile, DatabaseProfileError};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum DatabaseConnectError {
+    Profile(DatabaseProfileError),
+    InvalidDatabaseUrl,
+    ConnectFailed,
+}
+
+pub async fn connect(
+    database_url: &str,
+    profile: DatabaseCapabilityProfile,
+) -> Result<DatabaseConnection, DatabaseConnectError> {
+    if !profile.permits_write_pool() {
+        return Err(DatabaseConnectError::Profile(
+            DatabaseProfileError::ReadOnlyOrMigrator,
+        ));
+    }
+
+    let application_name = format!("dd-build-server-{}", profile.as_str());
+    let options = database_url
+        .parse::<PgConnectOptions>()
+        .map_err(|_| DatabaseConnectError::InvalidDatabaseUrl)?
+        .application_name(&application_name);
+    let pool = PgPoolOptions::new()
+        .max_connections(8)
         .min_connections(1)
         .acquire_timeout(Duration::from_secs(10))
-        .idle_timeout(Duration::from_secs(300))
-        .sqlx_logging(true)
-        .sqlx_logging_level(log::LevelFilter::Debug);
-    let db = Database::connect(opts).await?;
+        .idle_timeout(Some(Duration::from_secs(300)))
+        .connect_with(options)
+        .await
+        .map_err(|_| DatabaseConnectError::ConnectFailed)?;
+    let db = SqlxPostgresConnector::from_sqlx_postgres_pool(pool);
     tracing::info!(
+        database_profile = profile.as_str(),
         "build-server database connected; migrations are not run at boot — converge the schema \
          with scripts/dpm.sh (contract: remote/libs/pg-defs/schema/databases/dd_build_server)"
     );
@@ -245,37 +271,39 @@ pub async fn recent_secret_sync_runs(
         })
 }
 
+#[cfg(test)]
+mod tests {
+    use super::{DatabaseCapabilityProfile, DatabaseConnectError, DatabaseProfileError};
 
-/// Durable recovery audit. Unlike normal webhook intake, a database error
-/// must never be treated as a fresh delivery. The existing unique index on
-/// (provider, delivery_id) fences concurrent replicas and webhook replays.
-pub(crate) async fn record_recovery_denial(
-    db: &DatabaseConnection,
-    delivery_id: &str,
-    repo: &str,
-    head_sha: &str,
-    action: &str,
-) -> Result<bool, sea_orm::DbErr> {
-    let model = webhook_deliveries::ActiveModel {
-        provider: Set("github-recovery-observer".to_string()),
-        delivery_id: Set(delivery_id.to_string()),
-        event_kind: Set(Some("run_observation".to_string())),
-        repo: Set(Some(repo.to_string())),
-        git_ref: Set(Some(head_sha.to_string())),
-        action: Set(action.to_string()),
-        ..Default::default()
-    };
-    let inserted = webhook_deliveries::Entity::insert(model)
-        .on_conflict(
-            OnConflict::columns([
-                webhook_deliveries::Column::Provider,
-                webhook_deliveries::Column::DeliveryId,
-            ])
-            .do_nothing()
-            .to_owned(),
-        )
-        .do_nothing()
-        .exec(db)
-        .await?;
-    Ok(matches!(inserted, sea_orm::TryInsertResult::Inserted(_)))
+    #[test]
+    fn stable_profile_names_round_trip() {
+        for value in ["web_ro", "api_rw", "worker_ro", "worker_rw", "migrator"] {
+            let profile = DatabaseCapabilityProfile::parse(value).expect("known profile");
+            assert_eq!(profile.as_str(), value);
+        }
+    }
+
+    #[test]
+    fn unknown_profile_fails_closed() {
+        assert_eq!(
+            DatabaseCapabilityProfile::parse("admin"),
+            Err(DatabaseProfileError::Unknown)
+        );
+    }
+
+    #[tokio::test]
+    async fn read_only_and_migrator_profiles_fail_before_network_io() {
+        for profile in [
+            DatabaseCapabilityProfile::WebReadOnly,
+            DatabaseCapabilityProfile::WorkerReadOnly,
+            DatabaseCapabilityProfile::Migrator,
+        ] {
+            assert!(matches!(
+                super::connect("not-a-database-url", profile).await,
+                Err(DatabaseConnectError::Profile(
+                    DatabaseProfileError::ReadOnlyOrMigrator
+                ))
+            ));
+        }
+    }
 }
