@@ -75,7 +75,7 @@ jobs:
           db_changed=false
           while IFS= read -r -d '' path; do
             case "$path" in
-              src/hosted_ci.rs|.github/workflows/hosted-ci-classifier.yml|.github/workflows/github-readiness-audit.yml|scripts/github_readiness_audit.py|tests/test_github_readiness_audit.py|docs/github-readiness-audit.md|generated/README.md)
+              src/hosted_ci.rs|.github/workflows/hosted-ci-classifier.yml|.github/workflows/github-readiness-audit.yml|scripts/github_readiness_audit.py|tests/test_github_readiness_audit.py|docs/github-readiness-audit.md|generated/README.md|.github/workflows/public-synthetic-llvm-approval-model.yml|src/ecr.rs|src/exec.rs|src/gh_secrets.rs|src/http.rs|src/validation.rs))
                 ;;
               src/db.rs|src/db_pool.rs|src/db_capabilities.rs|src/main.rs|tests/database_capability_wiring.rs|tests/db_pool_integration/*|tests/db_pool_integration/src/*|.github/workflows/database-capability-policy.yml)
                 db_changed=true
@@ -94,6 +94,21 @@ jobs:
           components: rustfmt
       - name: Check classifier formatting
         run: rustfmt --edition 2021 --check src/hosted_ci.rs
+      - name: Check formatting of changed Rust files
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            range="${{ github.event.pull_request.base.sha }}...HEAD"
+          else
+            range="${{ github.event.before }}..HEAD"
+          fi
+          git diff --name-only -z "$range" > "${RUNNER_TEMP}/fmt-changed"
+          while IFS= read -r -d '' f; do
+            case "$f" in
+              *.rs) test -f "$f" && rustfmt --edition 2021 --check "$f" ;;
+            esac
+          done < "${RUNNER_TEMP}/fmt-changed"
       - name: Compile and execute dependency-free classifier tests
         shell: bash
         run: |
