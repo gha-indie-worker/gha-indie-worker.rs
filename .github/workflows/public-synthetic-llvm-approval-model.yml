@@ -29,7 +29,7 @@ jobs:
           import dataclasses
           import re
           import unittest
-          
+
           HEX40 = re.compile(r"[0-9a-f]{40}\Z")
           REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*\Z")
           INCIDENT_IDS = (22, 77, 127, 212)
@@ -37,7 +37,7 @@ jobs:
           B = "b" * 40
           C = "c" * 40
           D = "d" * 40
-          
+
           @dataclasses.dataclass(frozen=True)
           class SyntheticReview:
               destination: str = "synthetic-private/isolated-ci"
@@ -66,7 +66,7 @@ jobs:
               approved_workflow_blob: str = D
               plan_blob: str = A
               approved_plan_blob: str = A
-          
+
           def eligible(s):
               # This independent PUBLIC model is deliberately NOT an export authorization.
               if not isinstance(s.destination, str) or not REPO.fullmatch(s.destination):
@@ -101,48 +101,48 @@ jobs:
                           or observed != expected):
                       return False
               return True
-          
+
           class SourceFreeAdmissionContract(unittest.TestCase):
               def reject(self, **changes):
                   self.assertFalse(eligible(dataclasses.replace(SyntheticReview(), **changes)))
-          
+
               def test_synthetic_positive_is_model_only(self):
                   self.assertTrue(eligible(SyntheticReview()))
-          
+
               def test_public_destination_never_eligible(self):
                   self.reject(visibility="public")
-          
+
               def test_internal_destination_never_eligible(self):
                   self.reject(visibility="internal")
-          
+
               def test_empty_allowlist_never_eligible(self):
                   self.reject(allowlist=())
-          
+
               def test_wrong_destination_never_eligible(self):
                   self.reject(destination="other-org/other-ci")
-          
+
               def test_wrong_destination_id_never_eligible(self):
                   self.reject(repository_id=12346)
-          
+
               def test_boolean_repository_id_never_eligible(self):
                   self.reject(repository_id=True)
-          
+
               def test_unprotected_source_never_eligible(self):
                   self.reject(source_protected=False)
-          
+
               def test_unprotected_carrier_never_eligible(self):
                   self.reject(destination_protected=False)
-          
+
               def test_missing_source_approval_never_eligible(self):
                   self.reject(independently_approved_source=False)
-          
+
               def test_missing_destination_approval_never_eligible(self):
                   self.reject(independently_approved_destination=False)
-          
+
               def test_self_approval_never_eligible(self):
                   self.reject(source_reviewer="publisher")
                   self.reject(destination_reviewer="source-security")
-          
+
               def test_any_open_incident_never_eligible(self):
                   for incident in INCIDENT_IDS:
                       with self.subTest(incident=incident):
@@ -150,44 +150,44 @@ jobs:
                                           None if i == incident else "completed")
                                          for i in INCIDENT_IDS)
                           self.reject(incident_states=states)
-          
+
               def test_wrong_incident_close_reason_never_eligible(self):
                   self.reject(incident_states=((22, "closed", "not_planned"),
                                                (77, "closed", "completed"),
                                                (127, "closed", "completed"),
                                                (212, "closed", "completed")))
-          
+
               def test_missing_incident_identity_never_eligible(self):
                   self.reject(incident_states=((22, "closed", "completed"),))
-          
+
               def test_wrong_source_pr_never_eligible(self):
                   self.reject(candidate_pr=467)
-          
+
               def test_changed_source_commit_never_eligible(self):
                   self.reject(source_head=B)
-          
+
               def test_changed_source_tree_never_eligible(self):
                   self.reject(source_root_tree=A)
-          
+
               def test_changed_carrier_base_never_eligible(self):
                   self.reject(carrier_base=B)
-          
+
               def test_changed_workflow_blob_never_eligible(self):
                   self.reject(workflow_blob=C)
-          
+
               def test_changed_test_plan_blob_never_eligible(self):
                   self.reject(plan_blob=B)
-          
+
               def test_malformed_hash_never_eligible(self):
                   self.reject(source_head="not-a-sha")
-          
+
               def test_duplicate_allowlist_never_eligible(self):
                   self.reject(allowlist=(SyntheticReview().destination,) * 2)
-          
+
               def test_fake_authorized_boolean_never_eligible(self):
                   self.reject(source_protected=1)
                   self.reject(independently_approved_source=1)
-          
+
           if __name__ == "__main__":
               print("SYNTHETIC_SOURCE_FREE_ONLY: no private source, tree, tokens or export")
               unittest.main(verbosity=2)
