@@ -12,6 +12,7 @@ use tokio::{
 mod compose_ci;
 mod config;
 mod db;
+mod db_capabilities;
 mod ecr;
 mod entity;
 mod events;
@@ -19,6 +20,10 @@ mod exec;
 mod fiducia;
 mod gh_secrets;
 mod github_pr_ci;
+// Pure classifier lands before the durable queue observer wiring. Keep it
+// compiled/tested now without pretending the observer integration exists.
+#[allow(dead_code)]
+mod hosted_ci;
 mod http;
 mod jobs;
 mod lambda_exec;
@@ -50,7 +55,7 @@ pub(crate) use nats_contract::{
 extern crate self as dd_runtime_config_client;
 pub(crate) use runtime_config_registration::router;
 
-use config::{config_from_env, env_u64, env_usize, env_value, Config};
+use config::{config_from_env, env_u64, env_usize, env_value, first_env, Config};
 use exec::append_log;
 use http::build_router;
 use jobs::enqueue_build;
@@ -73,26 +78,46 @@ async fn main() {
     }
 
     // Optional Postgres persistence (own database dd_build_server on RDS). A
-    // connection failure is fatal only when a URL was configured — it signals
-    // misconfiguration; with no URL the server runs in-memory as before.
+    // configured database requires an explicit normal-runtime capability; the
+    // process never infers write authority from the presence of a DSN.
     let db = match config.database_url.as_deref() {
-        Some(url) => match db::connect(url).await {
-            Ok(connection) => {
-                db::fail_interrupted_jobs(&connection).await;
-                Some(connection)
-            }
-            Err(error) => {
-                // Never interpolate the error (`{error}` / `{error:?}`):
-                // sea-orm/sqlx inline the full connection string, including the
-                // password, on a parse failure — which would land the DSN in
-                // pod logs. Discard it and emit only a fixed message. Bind to
-                // `_` so the value is explicitly dropped unprinted.
-                let _ = error;
+        Some(url) => {
+            let profile_name = first_env(&["BUILD_SERVER_DATABASE_PROFILE"]).unwrap_or_else(|| {
                 panic!(
-                    "BUILD_SERVER_DATABASE_URL was set but connect failed (message suppressed to avoid leaking the DSN)"
-                );
+                    "BUILD_SERVER_DATABASE_URL was set but BUILD_SERVER_DATABASE_PROFILE is missing; expected api_rw or worker_rw"
+                )
+            });
+            let profile = db::DatabaseCapabilityProfile::require_writer(&profile_name)
+                .unwrap_or_else(|error| match error {
+                    db::DatabaseProfileError::Unknown => panic!(
+                        "BUILD_SERVER_DATABASE_PROFILE is invalid; expected one of web_ro, api_rw, worker_ro, worker_rw, migrator"
+                    ),
+                    db::DatabaseProfileError::ReadOnlyOrMigrator => panic!(
+                        "BUILD_SERVER_DATABASE_PROFILE does not permit this writable build-server database pool; use api_rw or worker_rw"
+                    ),
+                });
+            match db::connect(url, profile).await {
+                Ok(connection) => {
+                    db::fail_interrupted_jobs(&connection).await;
+                    Some(connection)
+                }
+                Err(db::DatabaseConnectError::Profile(_)) => {
+                    panic!(
+                        "BUILD_SERVER_DATABASE_PROFILE does not permit this writable build-server database pool; use api_rw or worker_rw"
+                    );
+                }
+                Err(error) => {
+                    // Never interpolate the error (`{error}` / `{error:?}`):
+                    // parser/driver errors can inline the full connection string,
+                    // including the password, which would land the DSN in pod logs.
+                    // Discard it and emit only a fixed message.
+                    let _ = error;
+                    panic!(
+                        "BUILD_SERVER_DATABASE_URL was set but connect failed (message suppressed to avoid leaking the DSN)"
+                    );
+                }
             }
-        },
+        }
         None => {
             tracing::info!(
                 "no BUILD_SERVER_DATABASE_URL configured; running with in-memory jobs only"

@@ -1,0 +1,65 @@
+CLIPPY:
+    Checking dd-build-server v0.1.0 (/private/var/folders/py/p02bb3nd7n7_n9bplqrp27vh0000gp/T/opencode/orgs-work/gha-indie-worker/gha-indie-worker.rs)
+error[E0432]: unresolved import `crate::db_capabilities`
+  --> src/db.rs:26:23
+   |
+26 | pub(crate) use crate::db_capabilities::{DatabaseCapabilityProfile, DatabaseProfileError};
+   |                       ^^^^^^^^^^^^^^^ could not find `db_capabilities` in the crate root
+
+error[E0061]: this function takes 2 arguments but 1 argument was supplied
+  --> src/main.rs:75:28
+   |
+75 |         Some(url) => match db::connect(url).await {
+   |                            ^^^^^^^^^^^----- argument #2 is missing
+   |
+note: function defined here
+  --> src/db.rs:35:14
+   |
+35 | pub async fn connect(
+   |              ^^^^^^^
+36 |     database_url: &str,
+37 |     profile: DatabaseCapabilityProfile,
+   |     ----------------------------------
+help: provide the argument
+   |
+75 |         Some(url) => match db::connect(url, /* profile */).await {
+   |                                           +++++++++++++++
+
+Some errors have detailed explanations: E0061, E0432.
+For more information about an error, try `rustc --explain E0061`.
+error: could not compile `dd-build-server` (bin "dd-build-server") due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `dd-build-server` (bin "dd-build-server" test) due to 2 previous errors
+
+TEST:
+   Compiling dd-build-server v0.1.0 (/private/var/folders/py/p02bb3nd7n7_n9bplqrp27vh0000gp/T/opencode/orgs-work/gha-indie-worker/gha-indie-worker.rs)
+error[E0432]: unresolved import `crate::db_capabilities`
+  --> src/db.rs:26:23
+   |
+26 | pub(crate) use crate::db_capabilities::{DatabaseCapabilityProfile, DatabaseProfileError};
+   |                       ^^^^^^^^^^^^^^^ could not find `db_capabilities` in the crate root
+
+error[E0061]: this function takes 2 arguments but 1 argument was supplied
+  --> src/main.rs:75:28
+   |
+75 |         Some(url) => match db::connect(url).await {
+   |                            ^^^^^^^^^^^----- argument #2 is missing
+   |
+note: function defined here
+  --> src/db.rs:35:14
+   |
+35 | pub async fn connect(
+   |              ^^^^^^^
+36 |     database_url: &str,
+37 |     profile: DatabaseCapabilityProfile,
+   |     ----------------------------------
+help: provide the argument
+   |
+75 |         Some(url) => match db::connect(url, /* profile */).await {
+   |                                           +++++++++++++++
+
+Some errors have detailed explanations: E0061, E0432.
+For more information about an error, try `rustc --explain E0061`.
+error: could not compile `dd-build-server` (bin "dd-build-server") due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `dd-build-server` (bin "dd-build-server" test) due to 2 previous errors
