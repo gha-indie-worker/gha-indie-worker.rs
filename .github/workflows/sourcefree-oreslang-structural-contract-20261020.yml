@@ -22,16 +22,16 @@ jobs:
           python3 - <<'PY'
           # Public, independent model. No private Git tree, compiler, token or checkout.
           import random
-          
+
           SUPERS = {"Child": "Root", "DerivedReturn": "BaseReturn"}
-          
+
           def subtype(src, target):
               while src is not None:
                   if src == target:
                       return True
                   src = SUPERS.get(src)
               return False
-          
+
           def view(value, required, *, explicit=True, readonly=True, methods=()):
               if not explicit or not readonly:
                   return False
@@ -54,16 +54,16 @@ jobs:
                   if not subtype(contract_param, parameter) or not subtype(result, contract_result):
                       return False
               return True
-          
+
           def carrier(kind, fields, **kwargs):
               return {"kind": kind, "fields": fields, **kwargs}
-          
+
           record = carrier("record", {"id": "int", "extra": "string"})
           struct = carrier("struct", {"id": "int", "extra": "string"})
           entry = carrier("entry", {"key": "int", "value": "string", "hidden": "bool"})
           candidate = carrier("class", {"id": "int"}, methods={"handle": ("Root", "DerivedReturn")})
           contract_method = (("handle", "Child", "BaseReturn"),)
-          
+
           for value in (record, struct, candidate):
               assert view(value, {"id": "int"})
           assert view(entry, {"key": "int", "value": "string"})
@@ -82,7 +82,7 @@ jobs:
               assert not view(carrier(kind, {}), {})  # empty contract cannot erase kind
           assert view(carrier("record", {}), {})
           assert view(carrier("struct", {}), {})
-          
+
           # Deterministic randomized contract-width, visibility and type preservation.
           rng = random.Random(20261020)
           cases = 25000
