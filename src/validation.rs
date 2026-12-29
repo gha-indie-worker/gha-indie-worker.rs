@@ -327,6 +327,12 @@ pub(crate) fn validate_build_request(
     if let Some(git_ref) = clean_optional(request.git_ref.as_deref()) {
         validate_no_whitespace("gitRef", &git_ref, 180)?;
     }
+    if let Some(commit_sha) = request.commit_sha.as_deref() {
+        if commit_sha.is_empty() {
+            return Err("commitSha must not be empty when provided".to_string());
+        }
+        validate_commit_sha(commit_sha)?;
+    }
     validate_relative_path("contextDir", request.context_dir.as_deref().unwrap_or("."))?;
     if job_kind != "run-profile" {
         validate_relative_path(
@@ -363,6 +369,20 @@ pub(crate) fn validate_build_request(
     }
 }
 
+pub(crate) fn validate_commit_sha(value: &str) -> Result<(), String> {
+    let valid_full_oid_length = matches!(value.len(), 40 | 64);
+    let canonical_lower_hex = value
+        .bytes()
+        .all(|byte| byte.is_ascii_digit() || matches!(byte, b'a'..=b'f'));
+    if !valid_full_oid_length || !canonical_lower_hex {
+        return Err(
+            "commitSha must be a canonical lowercase 40- or 64-character hexadecimal Git object ID"
+                .to_string(),
+        );
+    }
+    Ok(())
+}
+
 pub(crate) fn request_job_kind(request: &BuildRequest) -> String {
     clean_optional(request.job_kind.as_deref()).unwrap_or_else(|| "build-image".to_string())
 }
@@ -372,6 +392,24 @@ mod tests {
     use std::collections::HashSet;
 
     use super::*;
+
+    #[test]
+    fn commit_sha_requires_a_canonical_full_object_id() {
+        assert!(validate_commit_sha(&"a".repeat(40)).is_ok());
+        assert!(validate_commit_sha(&"a".repeat(64)).is_ok());
+        assert!(validate_commit_sha(&"a".repeat(39)).is_err());
+        assert!(validate_commit_sha(&"a".repeat(41)).is_err());
+        assert!(validate_commit_sha(&"a".repeat(63)).is_err());
+        assert!(validate_commit_sha(&"a".repeat(65)).is_err());
+        assert!(validate_commit_sha(&"A".repeat(40)).is_err());
+        assert!(validate_commit_sha(&format!("{}z", "a".repeat(39))).is_err());
+        assert!(validate_commit_sha(&format!(" {}", "a".repeat(40))).is_err());
+        assert!(validate_commit_sha(&format!("{} ", "a".repeat(40))).is_err());
+        assert!(validate_commit_sha(&format!("\t{}", "a".repeat(40))).is_err());
+        assert!(validate_commit_sha(&format!("{}\n", "a".repeat(40))).is_err());
+        // A leading dash must never survive to a git command line.
+        assert!(validate_commit_sha(&format!("-{}", "a".repeat(39))).is_err());
+    }
 
     #[test]
     fn repository_and_path_validation_blocks_command_and_path_injection() {
