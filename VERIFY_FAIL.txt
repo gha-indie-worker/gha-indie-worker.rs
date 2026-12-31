@@ -1,0 +1,223 @@
+CLIPPY:
+d
+  --> src/log_sidecar.rs:33:7
+   |
+33 | const MAX_CHUNK_BYTES: usize = 64 * 1024;
+   |       ^^^^^^^^^^^^^^^
+   |
+   = note: `-D dead-code` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[expect(dead_code)]` or `#[allow(dead_code)]`
+
+error: constant `MAX_JOB_CONTEXTS` is never used
+  --> src/log_sidecar.rs:36:7
+   |
+36 | const MAX_JOB_CONTEXTS: usize = 4096;
+   |       ^^^^^^^^^^^^^^^^
+
+error: method `record_drop` is never used
+   --> src/log_sidecar.rs:100:8
+    |
+ 87 | impl Accounting {
+    | --------------- method in this implementation
+...
+100 |     fn record_drop(&self, bytes: usize) {
+    |        ^^^^^^^^^^^
+
+error: function `saturating_add` is never used
+   --> src/log_sidecar.rs:131:4
+    |
+131 | fn saturating_add(counter: &AtomicU32, amount: u32) {
+    |    ^^^^^^^^^^^^^^
+
+error: fields `sender` and `accounting` are never read
+   --> src/log_sidecar.rs:148:5
+    |
+147 | struct FanoutSender {
+    |        ------------ fields in this struct
+148 |     sender: mpsc::Sender<QueuedChunk>,
+    |     ^^^^^^
+149 |     accounting: Arc<Accounting>,
+    |     ^^^^^^^^^^
+    |
+    = note: `FanoutSender` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+error: method `emit` is never used
+   --> src/log_sidecar.rs:153:8
+    |
+152 | impl FanoutSender {
+    | ----------------- method in this implementation
+153 |     fn emit(&self, job_id: &str, context: &JobContext, stream: LogStream, bytes: &[u8]) {
+    |        ^^^^
+
+error: function `register_job_from_clone` is never used
+   --> src/log_sidecar.rs:283:15
+    |
+283 | pub(crate) fn register_job_from_clone(log_path: &Path, repo_url: &str) {
+    |               ^^^^^^^^^^^^^^^^^^^^^^^
+
+error: function `emit` is never used
+   --> src/log_sidecar.rs:295:15
+    |
+295 | pub(crate) fn emit(log_path: &Path, stream: LogStream, bytes: &[u8]) {
+    |               ^^^^
+
+error: function `job_id_from_log_path` is never used
+   --> src/log_sidecar.rs:592:4
+    |
+592 | fn job_id_from_log_path(log_path: &Path) -> String {
+    |    ^^^^^^^^^^^^^^^^^^^^
+
+error: function `github_job_context` is never used
+   --> src/log_sidecar.rs:602:4
+    |
+602 | fn github_job_context(repo_url: &str) -> JobContext {
+    |    ^^^^^^^^^^^^^^^^^^
+
+error: function `valid_github_component` is never used
+   --> src/log_sidecar.rs:633:4
+    |
+633 | fn valid_github_component(value: &str) -> bool {
+    |    ^^^^^^^^^^^^^^^^^^^^^^
+
+error: could not compile `dd-build-server` (bin "dd-build-server") due to 11 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: constant `MAX_JOB_CONTEXTS` is never used
+  --> src/log_sidecar.rs:36:7
+   |
+36 | const MAX_JOB_CONTEXTS: usize = 4096;
+   |       ^^^^^^^^^^^^^^^^
+   |
+   = note: `-D dead-code` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[expect(dead_code)]` or `#[allow(dead_code)]`
+
+error: could not compile `dd-build-server` (bin "dd-build-server" test) due to 3 previous errors
+
+TEST:
+ profiles::tests::rust_verify_has_only_the_reviewed_meta_server_monorepo_fallback ... ok
+test validation::tests::repository_and_path_validation_blocks_command_and_path_injection ... ok
+test validation::tests::fixed_profiles_exist_and_do_not_accept_commands_from_callers ... ok
+test validation::tests::build_args_reject_secret_like_keys ... ok
+test webhooks::tests::github_signature_verification_is_exact ... ok
+test webhooks::tests::webhook_rules_match_repo_branch_and_event ... ok
+test webhooks::tests::registry_events_normalize_ecr_and_distribution_payloads ... ok
+test log_sidecar::tests::supervisor_budget_aborts_hung_receiver ... ok
+test log_sidecar::tests::non_reading_receiver_hits_sidecar_write_deadline ... ok
+
+test result: ok. 86 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+
+running 11 tests
+test log_sidecar::tests::shutdown_budget_is_hard_capped_at_eight_seconds ... ok
+test log_sidecar::tests::log_path_derives_stable_job_id ... ok
+test log_sidecar::tests::metadata_uses_contract_wire_names ... ok
+test log_sidecar::tests::repo_url_is_normalized_for_indexing ... ok
+test log_sidecar::tests::full_queue_drops_sidecar_copy_without_blocking ... ok
+test real_worker_producer_streams_exact_bytes_through_reference_sidecar ... ok
+test log_sidecar::tests::closed_receiver_is_optional_sink_failure ... ok
+test log_sidecar::tests::writer_loop_emits_bounded_drop_receipt_before_close ... ok
+test log_sidecar::tests::writer_loop_preserves_metadata_order_and_raw_bytes ... ok
+test log_sidecar::tests::supervisor_budget_aborts_hung_receiver ... ok
+test log_sidecar::tests::non_reading_receiver_hits_sidecar_write_deadline ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+
+running 13 tests
+test database_sibling_module_can_call_capability_guard ... ok
+test db_capabilities::capability_policy_tests::all_profile_names_round_trip_without_aliases ... ok
+test db_capabilities::capability_policy_tests::error_kinds_are_distinct_for_callers ... ok
+test db_capabilities::capability_policy_tests::read_only_and_migrator_never_gain_write_authority ... ok
+test db_capabilities::capability_policy_tests::runtime_writer_admission_grants_only_two_profiles ... ok
+test db_capabilities::capability_policy_tests::trim_only_surrounding_whitespace ... ok
+test db_capabilities::capability_policy_tests::runtime_writer_admission_rejects_hostile_and_unknown_names ... ok
+test db_capabilities::capability_policy_tests::unknown_or_privileged_aliases_are_rejected ... ok
+test db_capabilities::capability_policy_tests::write_authority_is_exactly_api_or_worker_rw ... ok
+test runtime_checks_writer_authority_before_opening_pool ... ok
+test pool_authority_gate_precedes_url_parsing_and_network_io ... ok
+test server_requires_explicit_profile_for_configured_database ... ok
+test connection_failure_does_not_log_password_or_run_migrations ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+NTEXTS: usize = 4096;
+   |       ^^^^^^^^^^^^^^^^
+
+warning: method `record_drop` is never used
+   --> src/log_sidecar.rs:100:8
+    |
+ 87 | impl Accounting {
+    | --------------- method in this implementation
+...
+100 |     fn record_drop(&self, bytes: usize) {
+    |        ^^^^^^^^^^^
+
+warning: function `saturating_add` is never used
+   --> src/log_sidecar.rs:131:4
+    |
+131 | fn saturating_add(counter: &AtomicU32, amount: u32) {
+    |    ^^^^^^^^^^^^^^
+
+warning: fields `sender` and `accounting` are never read
+   --> src/log_sidecar.rs:148:5
+    |
+147 | struct FanoutSender {
+    |        ------------ fields in this struct
+148 |     sender: mpsc::Sender<QueuedChunk>,
+    |     ^^^^^^
+149 |     accounting: Arc<Accounting>,
+    |     ^^^^^^^^^^
+    |
+    = note: `FanoutSender` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+warning: method `emit` is never used
+   --> src/log_sidecar.rs:153:8
+    |
+152 | impl FanoutSender {
+    | ----------------- method in this implementation
+153 |     fn emit(&self, job_id: &str, context: &JobContext, stream: LogStream, bytes: &[u8]) {
+    |        ^^^^
+
+warning: function `register_job_from_clone` is never used
+   --> src/log_sidecar.rs:283:15
+    |
+283 | pub(crate) fn register_job_from_clone(log_path: &Path, repo_url: &str) {
+    |               ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `emit` is never used
+   --> src/log_sidecar.rs:295:15
+    |
+295 | pub(crate) fn emit(log_path: &Path, stream: LogStream, bytes: &[u8]) {
+    |               ^^^^
+
+warning: function `job_id_from_log_path` is never used
+   --> src/log_sidecar.rs:592:4
+    |
+592 | fn job_id_from_log_path(log_path: &Path) -> String {
+    |    ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `github_job_context` is never used
+   --> src/log_sidecar.rs:602:4
+    |
+602 | fn github_job_context(repo_url: &str) -> JobContext {
+    |    ^^^^^^^^^^^^^^^^^^
+
+warning: function `valid_github_component` is never used
+   --> src/log_sidecar.rs:633:4
+    |
+633 | fn valid_github_component(value: &str) -> bool {
+    |    ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `MAX_JOB_CONTEXTS` is never used
+  --> src/log_sidecar.rs:36:7
+   |
+36 | const MAX_JOB_CONTEXTS: usize = 4096;
+   |       ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `dd-build-server` (bin "dd-build-server" test) generated 3 warnings (2 duplicates)
+warning: `dd-build-server` (bin "dd-build-server") generated 11 warnings
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 18.87s
+     Running unittests src/main.rs (target/debug/build/dd-build-server/25ce1ed8498e7362/out/dd_build_server-25ce1ed8498e7362)
+     Running tests/build_log_sidecar_e2e.rs (target/debug/build/dd-build-server/eda71f7cc193b625/out/build_log_sidecar_e2e-eda71f7cc193b625)
+     Running tests/database_capability_wiring.rs (target/debug/build/dd-build-server/e97858d96f0e0a80/out/database_capability_wiring-e97858d96f0e0a80)
