@@ -1,0 +1,9 @@
+/private/var/folders/py/p02bb3nd7n7_n9bplqrp27vh0000gp/T/opencode/orgs-work/gha-indie-worker/gha-indie-worker.rs/target/debug/build/ipnet/8fd6823a1f025e9a/out/ipnet-8fd6823a1f025e9a.d: /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ipnet-2.12.1/src/lib.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ipnet-2.12.1/src/ipext.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ipnet-2.12.1/src/ipnet.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ipnet-2.12.1/src/mask.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ipnet-2.12.1/src/parser.rs
+
+/private/var/folders/py/p02bb3nd7n7_n9bplqrp27vh0000gp/T/opencode/orgs-work/gha-indie-worker/gha-indie-worker.rs/target/debug/build/ipnet/8fd6823a1f025e9a/out/libipnet-8fd6823a1f025e9a.rmeta: /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ipnet-2.12.1/src/lib.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ipnet-2.12.1/src/ipext.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ipnet-2.12.1/src/ipnet.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ipnet-2.12.1/src/mask.rs /Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ipnet-2.12.1/src/parser.rs
+
+/Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ipnet-2.12.1/src/lib.rs:
+/Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ipnet-2.12.1/src/ipext.rs:
+/Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ipnet-2.12.1/src/ipnet.rs:
+/Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ipnet-2.12.1/src/mask.rs:
+/Users/alexandermills/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ipnet-2.12.1/src/parser.rs:
