@@ -75,12 +75,16 @@ jobs:
           fi
           git diff --name-only -z "$range" > "${RUNNER_TEMP}/ci-changed-paths"
           db_changed=false
+          server_changed=false
           while IFS= read -r -d '' path; do
             case "$path" in
-                            src/hosted_ci.rs|.github/workflows/hosted-ci-classifier.yml|.github/workflows/github-readiness-audit.yml|scripts/github_readiness_audit.py|tests/test_github_readiness_audit.py|docs/github-readiness-audit.md|generated/README.md|.github/workflows/capacity-import-proof.yml|K8S_EXTRACTION_20260927.md|imports/k8s-cluster/gha-capacity-broker-rs/Cargo.lock|imports/k8s-cluster/gha-capacity-broker-rs/Cargo.toml|imports/k8s-cluster/gha-capacity-broker-rs/src/lib.rs|imports/k8s-cluster/gha-capacity-broker-rs/tests/capacity_policy.rs|src/ecr.rs|src/exec.rs|src/gh_secrets.rs|src/http.rs|src/validation.rs|readme.md|src/hosted_ci.rs|.github/workflows/manual-runner-yaml-conformance.yml)
+                            src/hosted_ci.rs|.github/workflows/hosted-ci-classifier.yml|.github/workflows/github-readiness-audit.yml|scripts/github_readiness_audit.py|tests/test_github_readiness_audit.py|docs/github-readiness-audit.md|generated/README.md|.github/workflows/capacity-import-proof.yml|K8S_EXTRACTION_20260927.md|imports/k8s-cluster/gha-capacity-broker-rs/Cargo.lock|imports/k8s-cluster/gha-capacity-broker-rs/Cargo.toml|imports/k8s-cluster/gha-capacity-broker-rs/src/lib.rs|imports/k8s-cluster/gha-capacity-broker-rs/tests/capacity_policy.rs|src/ecr.rs|src/exec.rs|src/gh_secrets.rs|readme.md|src/hosted_ci.rs|.github/workflows/manual-runner-yaml-conformance.yml)
                 ;;
               src/db.rs|src/db_pool.rs|src/db_capabilities.rs|src/main.rs|tests/database_capability_wiring.rs|tests/db_pool_integration/*|tests/db_pool_integration/src/*|.github/workflows/database-capability-policy.yml)
                 db_changed=true
+                ;;
+              src/http.rs|src/jobs.rs|src/profiles.rs|src/types.rs|src/validation.rs|src/webhooks.rs|tests/ci-stand-ins/*)
+                server_changed=true
                 ;;
               *)
                 echo "::error::${path} is outside the substantively tested scope; require an independent full build/security suite before merge."
@@ -89,6 +93,7 @@ jobs:
             esac
           done < "${RUNNER_TEMP}/ci-changed-paths"
           echo "db_changed=${db_changed}" >> "$GITHUB_OUTPUT"
+          echo "server_changed=${server_changed}" >> "$GITHUB_OUTPUT"
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4
         with:
@@ -132,6 +137,22 @@ jobs:
           rustc +1.88.0 --edition 2021 --test -D warnings tests/database_capability_wiring.rs -o "$RUNNER_TEMP/db-wiring-test"
           "$RUNNER_TEMP/db-wiring-test" --nocapture
           cargo +1.88.0 test --manifest-path tests/db_pool_integration/Cargo.toml --all-targets --verbose
+      - name: Build the server and run all its unit tests when server code changes
+        if: steps.tested_scope.outputs.server_changed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Three sibling libraries are not in this repository. See tests/ci-stand-ins/README.md.
+          test ! -e ../../libs
+          cp -R tests/ci-stand-ins ../../libs
+          # The stand-ins need fewer packages. Every other package keeps its locked version.
+          cargo metadata --format-version 1 > /dev/null
+          if git diff --unified=0 -- Cargo.lock | grep -E '^\+[^+]' | grep -vE '^\+( "|\]|dependencies = \[)'; then
+            echo "::error::The stand-ins must not add or change a locked package."
+            exit 1
+          fi
+          cargo test --locked --all-targets
+          git checkout -- Cargo.lock
       - name: Run standalone GitHub readiness audit tests if included
         shell: bash
         run: |
