@@ -97,6 +97,23 @@ pub(crate) async fn resolve_repo_path(
     Ok(resolved)
 }
 
+/// Every git call refuses the transports that could read local files or run a
+/// helper program.
+fn git_args(args: &[&str]) -> Vec<String> {
+    [
+        "-c",
+        "protocol.ext.allow=never",
+        "-c",
+        "protocol.file.allow=never",
+        "-c",
+        "protocol.local.allow=never",
+    ]
+    .iter()
+    .chain(args)
+    .map(|arg| arg.to_string())
+    .collect()
+}
+
 pub(crate) async fn clone_repository(
     config: &Config,
     request: &BuildRequest,
@@ -104,18 +121,7 @@ pub(crate) async fn clone_repository(
     repo_dir: &Path,
     log_path: &Path,
 ) -> Result<(), String> {
-    let mut clone_args = vec![
-        "-c".to_string(),
-        "protocol.ext.allow=never".to_string(),
-        "-c".to_string(),
-        "protocol.file.allow=never".to_string(),
-        "-c".to_string(),
-        "protocol.local.allow=never".to_string(),
-        "clone".to_string(),
-        "--depth".to_string(),
-        "1".to_string(),
-        "--no-tags".to_string(),
-    ];
+    let mut clone_args = git_args(&["clone", "--depth", "1", "--no-tags"]);
     if let Some(git_ref) = clean_optional(request.git_ref.as_deref()) {
         clone_args.push("--branch".to_string());
         clone_args.push(git_ref);
@@ -123,7 +129,18 @@ pub(crate) async fn clone_repository(
     clone_args.push("--".to_string());
     clone_args.push(request.repo_url.clone());
     clone_args.push(repo_dir.to_string_lossy().to_string());
-    run_logged_command(config, log_path, job_dir, &config.git_bin, clone_args).await
+    run_logged_command(config, log_path, job_dir, &config.git_bin, clone_args).await?;
+
+    // Validated as a full commit id, so git cannot resolve it to anything else.
+    if let Some(commit_sha) = request.commit_sha.as_deref() {
+        for args in [
+            git_args(&["fetch", "--depth", "1", "--no-tags", "origin", commit_sha]),
+            git_args(&["checkout", "--detach", commit_sha]),
+        ] {
+            run_logged_command(config, log_path, repo_dir, &config.git_bin, args).await?;
+        }
+    }
+    Ok(())
 }
 
 pub(crate) async fn execute_profile(state: &AppState, job: &BuildJobRecord) -> Result<(), String> {
@@ -196,7 +213,9 @@ pub(crate) async fn execute_profile(state: &AppState, job: &BuildJobRecord) -> R
             container_cwd,
             step.image.to_string(),
             "/bin/bash".to_string(),
-            "-lc".to_string(),
+            // Not a login shell: /etc/profile would replace the PATH that the
+            // runner image sets, and tools such as cargo would not be found.
+            "-c".to_string(),
             step.script.to_string(),
         ]);
         run_logged_command(
@@ -799,6 +818,7 @@ mod idempotency_tests {
             job_kind: Some("run-profile".to_string()),
             repo_url: "https://github.com/ORESoftware/k8s-cluster.git".to_string(),
             git_ref: Some(revision.to_string()),
+            commit_sha: None,
             image: String::new(),
             profile: Some("playwright".to_string()),
             context_dir: None,

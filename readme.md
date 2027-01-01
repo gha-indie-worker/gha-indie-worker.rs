@@ -83,6 +83,8 @@ The server intentionally does not accept caller-supplied shell commands. A submi
 - `jobKind`: optional; `build-image`, `build-and-deploy`, or `run-profile`.
 - `repoUrl`: `https://`, `ssh://`, or `git@` repo URL.
 - `gitRef`: optional branch or tag, passed to `git clone --branch`.
+- `commitSha`: optional full commit id. The server fetches and checks out exactly this commit after
+  the clone, and the job fails if the remote does not have it. Requires `executor: local`.
 - `image`: explicit image tag or digest to build. The deployment currently allowlists
   `710156900967.dkr.ecr.us-east-1.amazonaws.com/`.
 - `contextDir` and `dockerfile`: relative paths inside the cloned repo.
@@ -93,7 +95,7 @@ The server intentionally does not accept caller-supplied shell commands. A submi
 - `deploy.path`: relative path inside the cloned repo.
 - `deploy.namespace`: namespace allowlisted by `BUILD_SERVER_ALLOWED_NAMESPACES`.
 
-For `jobKind: run-profile`, supply `repoUrl`, optional `gitRef`, and `profile`. Omit `image`,
+For `jobKind: run-profile`, supply `repoUrl`, optional `gitRef` or `commitSha`, and `profile`. Omit `image`,
 `push`, `deploy`, `buildArgs`, and `dockerfile`; the server rejects them for profile jobs. The
 profile name selects an operator-reviewed runner image, commands, and artifact paths compiled into
 the server:
@@ -101,6 +103,8 @@ the server:
 | Profile | Cluster capability | Artifact |
 |---|---|---|
 | `flutter-verify` | Flutter analyze and unit tests | none |
+| `rust-verify` | rustfmt, Clippy with warnings denied, and tests | none |
+| `rust-test` | `cargo test --locked --all-targets` only | none |
 | `flutter-android-debug` | Flutter Android debug build | APK |
 | `flutter-web-release` | Flutter web release build | `build/web` |
 | `flutter-linux-release` | Flutter native Linux release build | Linux bundle |
