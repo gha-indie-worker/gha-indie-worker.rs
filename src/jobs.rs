@@ -117,24 +117,29 @@ fn git_args(args: &[&str]) -> Vec<String> {
 /// The git calls that check out the requested source, in order, each with a flag
 /// that says whether it runs inside the clone.
 ///
-/// A `commitSha` must be in the history of `gitRef` (or of the default branch).
-/// GitHub also serves commits of forks and of unmerged pull requests by id from
-/// the base repository, and `merge-base` is what keeps those out.
+/// A `commitSha` must be in the history of `gitRef`, or of any branch of the
+/// repository without a `gitRef`. GitHub also serves commits of forks by id from
+/// the base repository, and this check is what keeps those out.
 fn checkout_commands(request: &BuildRequest, repo_dir: &Path) -> Vec<(bool, Vec<String>)> {
     let commit_sha = request.commit_sha.as_deref();
+    let git_ref = clean_optional(request.git_ref.as_deref());
     let mut clone_args = git_args(&["clone", "--no-tags"]);
     clone_args.extend(
         match commit_sha {
-            // All commits of one branch, without their files.
-            Some(_) => ["--single-branch", "--filter=tree:0", "--no-checkout"].as_slice(),
-            None => ["--depth", "1"].as_slice(),
+            // Only the commits, without their files.
+            Some(_) => git_ref
+                .iter()
+                .map(|_| "--single-branch")
+                .chain(["--filter=tree:0", "--no-checkout"])
+                .collect(),
+            None => vec!["--depth", "1"],
         }
-        .iter()
-        .map(|arg| arg.to_string()),
+        .into_iter()
+        .map(str::to_string),
     );
-    if let Some(git_ref) = clean_optional(request.git_ref.as_deref()) {
+    if let Some(git_ref) = &git_ref {
         clone_args.push("--branch".to_string());
-        clone_args.push(git_ref);
+        clone_args.push(git_ref.clone());
     }
     clone_args.push("--".to_string());
     clone_args.push(request.repo_url.clone());
@@ -142,10 +147,17 @@ fn checkout_commands(request: &BuildRequest, repo_dir: &Path) -> Vec<(bool, Vec<
 
     let mut commands = vec![(false, clone_args)];
     if let Some(commit_sha) = commit_sha {
-        commands.push((
-            true,
-            git_args(&["merge-base", "--is-ancestor", commit_sha, "HEAD"]),
-        ));
+        let is_in_history: &[&str] = if git_ref.is_some() {
+            &["merge-base", "--is-ancestor", commit_sha, "HEAD"]
+        } else {
+            &[
+                "name-rev",
+                "--no-undefined",
+                "--refs=refs/remotes/origin/*",
+                commit_sha,
+            ]
+        };
+        commands.push((true, git_args(is_in_history)));
         commands.push((true, git_args(&["checkout", "--detach", commit_sha])));
     }
     commands
@@ -883,6 +895,24 @@ mod idempotency_tests {
                 (true, format!("{refused} checkout --detach {sha}")),
             ]
         );
+    }
+
+    #[test]
+    fn a_commit_without_a_ref_must_be_on_a_branch_of_the_repository() {
+        let sha = "0123456789abcdef0123456789abcdef01234567";
+        let mut request = profile_request("commit-only", "main");
+        request.git_ref = None;
+        request.commit_sha = Some(sha.to_string());
+        let lines: Vec<String> = checkout_commands(&request, Path::new("/work/repo"))
+            .into_iter()
+            .map(|(_, args)| args.join(" "))
+            .collect();
+        assert_eq!(lines.len(), 3);
+        assert!(lines[0].contains(" clone --no-tags --filter=tree:0 --no-checkout -- "));
+        assert!(lines[1].ends_with(&format!(
+            " name-rev --no-undefined --refs=refs/remotes/origin/* {sha}"
+        )));
+        assert!(lines[2].ends_with(&format!(" checkout --detach {sha}")));
     }
 
     #[test]

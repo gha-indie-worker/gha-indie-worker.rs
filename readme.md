@@ -84,8 +84,8 @@ The server intentionally does not accept caller-supplied shell commands. A submi
 - `repoUrl`: `https://`, `ssh://`, or `git@` repo URL.
 - `gitRef`: optional branch or tag, passed to `git clone --branch`.
 - `commitSha`: optional full commit id. The server checks out exactly this commit. It must be in the
-  history of `gitRef`, or of the default branch without a `gitRef`; otherwise the job fails. Commits
-  that exist only in a fork or an unmerged pull request are refused, although GitHub serves them by id.
+  history of `gitRef`, or of any branch of the repository without a `gitRef`; otherwise the job fails.
+  Commits that exist only in a fork are refused, although GitHub serves them by id.
   Requires `executor: local`.
 - `image`: explicit image tag or digest to build. The deployment currently allowlists
   `710156900967.dkr.ecr.us-east-1.amazonaws.com/`.
