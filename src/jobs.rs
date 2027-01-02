@@ -114,14 +114,24 @@ fn git_args(args: &[&str]) -> Vec<String> {
     .collect()
 }
 
-pub(crate) async fn clone_repository(
-    config: &Config,
-    request: &BuildRequest,
-    job_dir: &Path,
-    repo_dir: &Path,
-    log_path: &Path,
-) -> Result<(), String> {
-    let mut clone_args = git_args(&["clone", "--depth", "1", "--no-tags"]);
+/// The git calls that check out the requested source, in order, each with a flag
+/// that says whether it runs inside the clone.
+///
+/// A `commitSha` must be in the history of `gitRef` (or of the default branch).
+/// GitHub also serves commits of forks and of unmerged pull requests by id from
+/// the base repository, and `merge-base` is what keeps those out.
+fn checkout_commands(request: &BuildRequest, repo_dir: &Path) -> Vec<(bool, Vec<String>)> {
+    let commit_sha = request.commit_sha.as_deref();
+    let mut clone_args = git_args(&["clone", "--no-tags"]);
+    clone_args.extend(
+        match commit_sha {
+            // All commits of one branch, without their files.
+            Some(_) => ["--single-branch", "--filter=tree:0", "--no-checkout"].as_slice(),
+            None => ["--depth", "1"].as_slice(),
+        }
+        .iter()
+        .map(|arg| arg.to_string()),
+    );
     if let Some(git_ref) = clean_optional(request.git_ref.as_deref()) {
         clone_args.push("--branch".to_string());
         clone_args.push(git_ref);
@@ -129,16 +139,28 @@ pub(crate) async fn clone_repository(
     clone_args.push("--".to_string());
     clone_args.push(request.repo_url.clone());
     clone_args.push(repo_dir.to_string_lossy().to_string());
-    run_logged_command(config, log_path, job_dir, &config.git_bin, clone_args).await?;
 
-    // Validated as a full commit id, so git cannot resolve it to anything else.
-    if let Some(commit_sha) = request.commit_sha.as_deref() {
-        for args in [
-            git_args(&["fetch", "--depth", "1", "--no-tags", "origin", commit_sha]),
-            git_args(&["checkout", "--detach", commit_sha]),
-        ] {
-            run_logged_command(config, log_path, repo_dir, &config.git_bin, args).await?;
-        }
+    let mut commands = vec![(false, clone_args)];
+    if let Some(commit_sha) = commit_sha {
+        commands.push((
+            true,
+            git_args(&["merge-base", "--is-ancestor", commit_sha, "HEAD"]),
+        ));
+        commands.push((true, git_args(&["checkout", "--detach", commit_sha])));
+    }
+    commands
+}
+
+pub(crate) async fn clone_repository(
+    config: &Config,
+    request: &BuildRequest,
+    job_dir: &Path,
+    repo_dir: &Path,
+    log_path: &Path,
+) -> Result<(), String> {
+    for (inside_clone, args) in checkout_commands(request, repo_dir) {
+        let cwd = if inside_clone { repo_dir } else { job_dir };
+        run_logged_command(config, log_path, cwd, &config.git_bin, args).await?;
     }
     Ok(())
 }
@@ -829,6 +851,50 @@ mod idempotency_tests {
             executor: Some("local".to_string()),
             request_id: Some(request_id.to_string()),
         }
+    }
+
+    #[test]
+    fn a_commit_is_checked_out_only_from_the_history_of_its_ref() {
+        let sha = "0123456789abcdef0123456789abcdef01234567";
+        let mut request = profile_request("commit", "main");
+        request.commit_sha = Some(sha.to_string());
+        let commands = checkout_commands(&request, Path::new("/work/repo"));
+        let refused = "-c protocol.ext.allow=never -c protocol.file.allow=never \
+                       -c protocol.local.allow=never";
+        let lines: Vec<(bool, String)> = commands
+            .into_iter()
+            .map(|(inside, args)| (inside, args.join(" ")))
+            .collect();
+        let url = &request.repo_url;
+        assert_eq!(
+            lines,
+            vec![
+                (
+                    false,
+                    format!(
+                        "{refused} clone --no-tags --single-branch --filter=tree:0 \
+                         --no-checkout --branch main -- {url} /work/repo"
+                    )
+                ),
+                (
+                    true,
+                    format!("{refused} merge-base --is-ancestor {sha} HEAD")
+                ),
+                (true, format!("{refused} checkout --detach {sha}")),
+            ]
+        );
+    }
+
+    #[test]
+    fn without_a_commit_only_the_tip_of_the_ref_is_cloned() {
+        let request = profile_request("tip", "main");
+        let commands = checkout_commands(&request, Path::new("/work/repo"));
+        assert_eq!(commands.len(), 1);
+        let line = commands[0].1.join(" ");
+        assert!(
+            line.contains(" clone --no-tags --depth 1 --branch main -- "),
+            "{line}"
+        );
     }
 
     #[tokio::test]
