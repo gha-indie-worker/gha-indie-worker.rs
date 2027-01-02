@@ -59,7 +59,8 @@ Built on the cluster's shared infrastructure so it composes with the rest of the
 (`BUILD_SERVER_GITHUB_WEBHOOK_SECRET`, constant-time) and dedupes on `X-GitHub-Delivery`. Rules
 (`BUILD_SERVER_WEBHOOK_RULES` inline JSON, or `BUILD_SERVER_WEBHOOK_RULES_PATH` mounted from the
 `dd-build-server-rules` ConfigMap) map `repo`/`branch`/`event` to a `build-server.v1` job, with
-`{sha}`/`{shortSha}`/`{ref}` substituted into the image tag. `POST /webhooks/registry` authenticates
+`{sha}`/`{shortSha}`/`{ref}` substituted into the image tag. The job builds the commit of the event, also
+when the branch has moved on; only `executor: lambda` still builds the tip. `POST /webhooks/registry` authenticates
 a shared-secret header (`BUILD_SERVER_REGISTRY_WEBHOOK_SECRET`), normalizes ECR EventBridge and
 docker distribution v2 payloads, and relays them to NATS. These two paths are reachable through the
 gateway WITHOUT the operator cookie (GitHub can't present it) and carry no operator credential — the

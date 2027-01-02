@@ -146,7 +146,13 @@ fn build_request_from_rule(
     git_ref: &str,
     sha: &str,
 ) -> BuildRequest {
-    let branch = branch_from_ref(git_ref).unwrap_or(git_ref).to_string();
+    // `git clone --branch` takes the short name of a branch or tag.
+    let branch = branch_from_ref(git_ref)
+        .or_else(|| git_ref.strip_prefix("refs/tags/"))
+        .unwrap_or(git_ref)
+        .to_string();
+    // The lambda executor cannot pin a commit, so its jobs build the tip.
+    let commit_sha = (rule.executor.as_deref() != Some("lambda")).then(|| sha.to_string());
     BuildRequest {
         schema_version: Some("build-server.v1".to_string()),
         job_kind: Some(if rule.profile.is_some() {
@@ -158,7 +164,7 @@ fn build_request_from_rule(
         }),
         repo_url: format!("https://github.com/{repo}.git"),
         git_ref: Some(branch.clone()),
-        commit_sha: None,
+        commit_sha,
         image: rule
             .image
             .as_deref()
@@ -619,6 +625,31 @@ mod tests {
             Some("flutter-android-debug")
         );
         assert!(profile_request.image.is_empty());
+    }
+
+    #[test]
+    fn a_webhook_job_builds_the_commit_of_its_event() {
+        let sha = "0123456789abcdef0123456789abcdef01234567";
+        let mut rule: WebhookRule = serde_json::from_value(json!({
+            "repo": "ORESoftware/example",
+            "image": "example:{ref}-{shortSha}",
+            "tags": true
+        }))
+        .unwrap();
+        for (git_ref, name) in [
+            ("refs/heads/dev", "dev"),
+            ("refs/tags/v1", "v1"),
+            ("dev", "dev"),
+        ] {
+            let request = build_request_from_rule(&rule, "ORESoftware/example", git_ref, sha);
+            assert_eq!(request.git_ref.as_deref(), Some(name));
+            assert_eq!(request.commit_sha.as_deref(), Some(sha));
+            assert_eq!(request.image, format!("example:{name}-0123456789ab"));
+        }
+
+        rule.executor = Some("lambda".to_string());
+        let request = build_request_from_rule(&rule, "ORESoftware/example", "refs/heads/dev", sha);
+        assert_eq!(request.commit_sha, None);
     }
 
     #[test]
