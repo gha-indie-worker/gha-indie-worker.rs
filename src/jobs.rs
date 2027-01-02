@@ -97,6 +97,72 @@ pub(crate) async fn resolve_repo_path(
     Ok(resolved)
 }
 
+/// Every git call refuses the transports that could read local files or run a
+/// helper program.
+fn git_args(args: &[&str]) -> Vec<String> {
+    [
+        "-c",
+        "protocol.ext.allow=never",
+        "-c",
+        "protocol.file.allow=never",
+        "-c",
+        "protocol.local.allow=never",
+    ]
+    .iter()
+    .chain(args)
+    .map(|arg| arg.to_string())
+    .collect()
+}
+
+/// The git calls that check out the requested source, in order, each with a flag
+/// that says whether it runs inside the clone.
+///
+/// A `commitSha` must be in the history of `gitRef`, or of any branch of the
+/// repository without a `gitRef`. GitHub also serves commits of forks by id from
+/// the base repository, and this check is what keeps those out.
+fn checkout_commands(request: &BuildRequest, repo_dir: &Path) -> Vec<(bool, Vec<String>)> {
+    let commit_sha = request.commit_sha.as_deref();
+    let git_ref = clean_optional(request.git_ref.as_deref());
+    let mut clone_args = git_args(&["clone", "--no-tags"]);
+    clone_args.extend(
+        match commit_sha {
+            // Only the commits, without their files.
+            Some(_) => git_ref
+                .iter()
+                .map(|_| "--single-branch")
+                .chain(["--filter=tree:0", "--no-checkout"])
+                .collect(),
+            None => vec!["--depth", "1"],
+        }
+        .into_iter()
+        .map(str::to_string),
+    );
+    if let Some(git_ref) = &git_ref {
+        clone_args.push("--branch".to_string());
+        clone_args.push(git_ref.clone());
+    }
+    clone_args.push("--".to_string());
+    clone_args.push(request.repo_url.clone());
+    clone_args.push(repo_dir.to_string_lossy().to_string());
+
+    let mut commands = vec![(false, clone_args)];
+    if let Some(commit_sha) = commit_sha {
+        let is_in_history: &[&str] = if git_ref.is_some() {
+            &["merge-base", "--is-ancestor", commit_sha, "HEAD"]
+        } else {
+            &[
+                "name-rev",
+                "--no-undefined",
+                "--refs=refs/remotes/origin/*",
+                commit_sha,
+            ]
+        };
+        commands.push((true, git_args(is_in_history)));
+        commands.push((true, git_args(&["checkout", "--detach", commit_sha])));
+    }
+    commands
+}
+
 pub(crate) async fn clone_repository(
     config: &Config,
     request: &BuildRequest,
@@ -104,26 +170,11 @@ pub(crate) async fn clone_repository(
     repo_dir: &Path,
     log_path: &Path,
 ) -> Result<(), String> {
-    let mut clone_args = vec![
-        "-c".to_string(),
-        "protocol.ext.allow=never".to_string(),
-        "-c".to_string(),
-        "protocol.file.allow=never".to_string(),
-        "-c".to_string(),
-        "protocol.local.allow=never".to_string(),
-        "clone".to_string(),
-        "--depth".to_string(),
-        "1".to_string(),
-        "--no-tags".to_string(),
-    ];
-    if let Some(git_ref) = clean_optional(request.git_ref.as_deref()) {
-        clone_args.push("--branch".to_string());
-        clone_args.push(git_ref);
+    for (inside_clone, args) in checkout_commands(request, repo_dir) {
+        let cwd = if inside_clone { repo_dir } else { job_dir };
+        run_logged_command(config, log_path, cwd, &config.git_bin, args).await?;
     }
-    clone_args.push("--".to_string());
-    clone_args.push(request.repo_url.clone());
-    clone_args.push(repo_dir.to_string_lossy().to_string());
-    run_logged_command(config, log_path, job_dir, &config.git_bin, clone_args).await
+    Ok(())
 }
 
 pub(crate) async fn execute_profile(state: &AppState, job: &BuildJobRecord) -> Result<(), String> {
@@ -196,7 +247,9 @@ pub(crate) async fn execute_profile(state: &AppState, job: &BuildJobRecord) -> R
             container_cwd,
             step.image.to_string(),
             "/bin/bash".to_string(),
-            "-lc".to_string(),
+            // Not a login shell: /etc/profile would replace the PATH that the
+            // runner image sets, and tools such as cargo would not be found.
+            "-c".to_string(),
             step.script.to_string(),
         ]);
         run_logged_command(
@@ -799,6 +852,7 @@ mod idempotency_tests {
             job_kind: Some("run-profile".to_string()),
             repo_url: "https://github.com/ORESoftware/k8s-cluster.git".to_string(),
             git_ref: Some(revision.to_string()),
+            commit_sha: None,
             image: String::new(),
             profile: Some("playwright".to_string()),
             context_dir: None,
@@ -809,6 +863,68 @@ mod idempotency_tests {
             executor: Some("local".to_string()),
             request_id: Some(request_id.to_string()),
         }
+    }
+
+    #[test]
+    fn a_commit_is_checked_out_only_from_the_history_of_its_ref() {
+        let sha = "0123456789abcdef0123456789abcdef01234567";
+        let mut request = profile_request("commit", "main");
+        request.commit_sha = Some(sha.to_string());
+        let commands = checkout_commands(&request, Path::new("/work/repo"));
+        let refused = "-c protocol.ext.allow=never -c protocol.file.allow=never \
+                       -c protocol.local.allow=never";
+        let lines: Vec<(bool, String)> = commands
+            .into_iter()
+            .map(|(inside, args)| (inside, args.join(" ")))
+            .collect();
+        let url = &request.repo_url;
+        assert_eq!(
+            lines,
+            vec![
+                (
+                    false,
+                    format!(
+                        "{refused} clone --no-tags --single-branch --filter=tree:0 \
+                         --no-checkout --branch main -- {url} /work/repo"
+                    )
+                ),
+                (
+                    true,
+                    format!("{refused} merge-base --is-ancestor {sha} HEAD")
+                ),
+                (true, format!("{refused} checkout --detach {sha}")),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_commit_without_a_ref_must_be_on_a_branch_of_the_repository() {
+        let sha = "0123456789abcdef0123456789abcdef01234567";
+        let mut request = profile_request("commit-only", "main");
+        request.git_ref = None;
+        request.commit_sha = Some(sha.to_string());
+        let lines: Vec<String> = checkout_commands(&request, Path::new("/work/repo"))
+            .into_iter()
+            .map(|(_, args)| args.join(" "))
+            .collect();
+        assert_eq!(lines.len(), 3);
+        assert!(lines[0].contains(" clone --no-tags --filter=tree:0 --no-checkout -- "));
+        assert!(lines[1].ends_with(&format!(
+            " name-rev --no-undefined --refs=refs/remotes/origin/* {sha}"
+        )));
+        assert!(lines[2].ends_with(&format!(" checkout --detach {sha}")));
+    }
+
+    #[test]
+    fn without_a_commit_only_the_tip_of_the_ref_is_cloned() {
+        let request = profile_request("tip", "main");
+        let commands = checkout_commands(&request, Path::new("/work/repo"));
+        assert_eq!(commands.len(), 1);
+        let line = commands[0].1.join(" ");
+        assert!(
+            line.contains(" clone --no-tags --depth 1 --branch main -- "),
+            "{line}"
+        );
     }
 
     #[tokio::test]
