@@ -9,6 +9,9 @@ pub(crate) struct BuildRequest {
     pub(crate) job_kind: Option<String>,
     pub(crate) repo_url: String,
     pub(crate) git_ref: Option<String>,
+    /// Exact commit to check out after the clone. Wins over whatever `gitRef`
+    /// (or the default branch) points at when the job runs.
+    pub(crate) commit_sha: Option<String>,
     #[serde(default)]
     pub(crate) image: String,
     /// Fixed operator-reviewed command pipeline for jobKind=run-profile.

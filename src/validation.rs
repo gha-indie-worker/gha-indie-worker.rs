@@ -268,6 +268,20 @@ pub(crate) fn validate_deploy(
     Ok(())
 }
 
+/// A full commit id, so it can be fetched directly and can never be read as a
+/// branch name or a git option.
+pub(crate) fn validate_commit_sha(value: &str) -> Result<(), String> {
+    if matches!(value.len(), 40 | 64)
+        && value
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+    {
+        Ok(())
+    } else {
+        Err("commitSha must be a full lowercase hexadecimal commit id".to_string())
+    }
+}
+
 pub(crate) fn validate_build_request(
     config: &Config,
     request: &BuildRequest,
@@ -328,6 +342,12 @@ pub(crate) fn validate_build_request(
     if let Some(git_ref) = clean_optional(request.git_ref.as_deref()) {
         validate_no_whitespace("gitRef", &git_ref, 180)?;
     }
+    if let Some(commit_sha) = request.commit_sha.as_deref() {
+        validate_commit_sha(commit_sha)?;
+        if request.executor.as_deref() == Some("lambda") {
+            return Err("commitSha requires executor=local".to_string());
+        }
+    }
     validate_relative_path("contextDir", request.context_dir.as_deref().unwrap_or("."))?;
     if job_kind != "run-profile" {
         validate_relative_path(
@@ -373,6 +393,23 @@ mod tests {
     use std::collections::HashSet;
 
     use super::*;
+
+    #[test]
+    fn commit_sha_must_be_a_full_lowercase_commit_id() {
+        let sha = "0123456789abcdef0123456789abcdef01234567";
+        assert!(validate_commit_sha(sha).is_ok());
+        assert!(validate_commit_sha(&"a".repeat(64)).is_ok());
+        for bad in [
+            "",
+            "main",
+            &sha[..12],
+            &sha.to_uppercase(),
+            "--upload-pack=evil",
+        ] {
+            assert!(validate_commit_sha(bad).is_err(), "{bad}");
+        }
+        assert!(validate_commit_sha(&format!("{sha}\n")).is_err());
+    }
 
     #[test]
     fn repository_and_path_validation_blocks_command_and_path_injection() {

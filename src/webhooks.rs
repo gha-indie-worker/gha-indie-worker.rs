@@ -158,6 +158,7 @@ fn build_request_from_rule(
         }),
         repo_url: format!("https://github.com/{repo}.git"),
         git_ref: Some(branch.clone()),
+        commit_sha: None,
         image: rule
             .image
             .as_deref()

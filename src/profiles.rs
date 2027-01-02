@@ -30,6 +30,8 @@ const FLUTTER_IMAGE: &str =
     "710156900967.dkr.ecr.us-east-1.amazonaws.com/sonus-flutter-builder:3.44.2-c9a6c48423";
 const BROWSER_IMAGE: &str = "mcr.microsoft.com/playwright:v1.60.0-noble";
 const RUST_IMAGE: &str = "docker.io/library/rust:1.90-bookworm";
+/// Newer than `RUST_IMAGE`: dependencies of the tested compilers need Rust 1.97.
+const RUST_TEST_IMAGE: &str = "docker.io/library/rust:1.99.1-bookworm";
 const NODE_IMAGE: &str = "docker.io/library/node:22-bookworm";
 const PYTHON_IMAGE: &str = "docker.io/library/python:3.13-bookworm";
 
@@ -52,6 +54,15 @@ rustup component add rustfmt clippy
 cargo fmt --all -- --check
 cargo clippy --locked --all-targets --all-features -- -D warnings
 cargo test --locked --all-targets --all-features"#,
+}];
+
+/// Tests only, for repositories that do not hold themselves to rustfmt and
+/// Clippy with warnings denied. `rust-verify` stays the stricter default.
+const RUST_TEST_STEPS: &[ProfileStep] = &[ProfileStep {
+    name: "Rust tests",
+    image: RUST_TEST_IMAGE,
+    subdirectory: ".",
+    script: "set -euo pipefail\ncargo test --locked --all-targets",
 }];
 
 const NODE_VERIFY_STEPS: &[ProfileStep] = &[ProfileStep {
@@ -167,6 +178,13 @@ pub const SPECS: &[ProfileSpec] = &[
         platform: "linux",
         description: "Rust formatting, Clippy with warnings denied, and all-feature tests",
         steps: RUST_VERIFY_STEPS,
+        artifact_paths: &[],
+    },
+    ProfileSpec {
+        name: "rust-test",
+        platform: "linux",
+        description: "Locked Rust tests, without formatting or lint checks",
+        steps: RUST_TEST_STEPS,
         artifact_paths: &[],
     },
     ProfileSpec {
